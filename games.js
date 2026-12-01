@@ -1,6 +1,15 @@
 // Danh sách game. Thêm game mới: tạo thư mục games/<id>/index.html rồi thêm 1 dòng vào đây.
 window.GAMES = [
   {
+    id: "ran-san-moi",
+    name: "Rắn Săn Mồi",
+    icon: "🐍",
+    color: "#2ecc71",
+    tags: ["Hành động", "Cổ điển"],
+    desc: "Điều khiển rắn ăn mồi để dài ra, tránh cắn vào thân. 3 tốc độ, chế độ có tường chắn.",
+    added: "2026-12-01"
+  },
+  {
     id: "co-vua",
     name: "Cờ Vua",
     icon: "♞",
