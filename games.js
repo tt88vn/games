@@ -1,6 +1,15 @@
 // Danh sách game. Thêm game mới: tạo thư mục games/<id>/index.html rồi thêm 1 dòng vào đây.
 window.GAMES = [
   {
+    id: "kho-bau",
+    name: "Kho Báu Đảo Rùa",
+    icon: "🏝️",
+    color: "#f2b96b",
+    tags: ["Phiêu lưu", "Giải đố"],
+    desc: "Cùng bé Tí vượt bãi biển, rừng rậm, hang tối để tìm kho báu của thuyền trưởng Râu Xám. 4 màn, tự lưu tiến độ.",
+    added: "2026-12-01"
+  },
+  {
     id: "ran-san-moi",
     name: "Rắn Săn Mồi",
     icon: "🐍",
