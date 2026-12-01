@@ -144,9 +144,11 @@ const bg = mk(VW, VH), bgx = bg.getContext("2d");
 const light = mk(VW, VH), lgx = light.getContext("2d");
 const wc = mk(VW, VH), wg = wc.getContext("2d");
 let wimg = wg.createImageData(VW, VH);
+const dk = mk(VW, VH), dg = dk.getContext("2d");
+let dimg = dg.createImageData(VW, VH), lbuf = new Float32Array(VW * VH);
 function resizeLayers() {
-  for (const c of [scene, bg, light, wc]) { c.width = VW; c.height = VH; }
-  wimg = wg.createImageData(VW, VH);
+  for (const c of [scene, bg, light, wc, dk]) { c.width = VW; c.height = VH; }
+  wimg = wg.createImageData(VW, VH); dimg = dg.createImageData(VW, VH); lbuf = new Float32Array(VW * VH);
 }
 // Phóng to theo bội số nguyên để mỗi pixel đều và sắc nét
 const VIEW = { s: 3, w: 320, h: 208, cx: 0, cy: 0, init: false };
@@ -228,6 +230,14 @@ const IC = {
   banana: sprite(["......n.", ".....yn.", "....yyy.", "..yyyyY.", ".yyyyYY.", "yyyYYY..", ".YYY...."], { y: "#ffd84a", Y: "#d9a520", n: "#6b4520" }),
   torch: sprite(["...yo...", "..yoo...", "..ooro..", "...rr...", "...nn...", "...nn...", "...nn...", "...nn..."], { y: "#fff3a0", o: "#ffa53a", r: "#e2513a", n: "#7a4a24" })
 };
+const SYM_ROWS = {
+  1: ["y..y..y", ".yyyyy.", ".yyyyy.", "yyyyyyy", ".yyyyy.", ".yyyyy.", "y..y..y"],
+  2: ["..yyy..", ".yy....", "yy.....", "yy.....", "yy.....", ".yy....", "..yyy.."],
+  3: ["...y...", "...y...", "yyyyyyy", ".yyyyy.", "..yyy..", ".yy.yy.", "y.....y"],
+  4: [".......", ".yy..y.", "y..yy..", ".......", ".yy..y.", "y..yy..", "......."]
+};
+const SYM = {}, SYM_NAME = { 1: "MẶT TRỜI", 2: "MẶT TRĂNG", 3: "NGÔI SAO", 4: "SÓNG NƯỚC" };
+for (const k in SYM_ROWS) SYM[k] = { dim: sprite(SYM_ROWS[k], { y: "#7d8a9c" }), lit: sprite(SYM_ROWS[k], { y: "#ffe08a" }), carve: sprite(SYM_ROWS[k], { y: "#e0c896" }) };
 const FONT = { 0: "111101101101111", 1: "010110010010111", 2: "111001111100111", 3: "111001111001111", "/": "001001010100100" };
 function text(str, x, y, c) { [...str].forEach((ch, i) => { const f = FONT[ch]; if (f) for (let k = 0; k < 15; k++) if (f[k] === "1") R(x + i * 4 + k % 3, y + ((k / 3) | 0), 1, 1, c); }); }
 
@@ -278,14 +288,17 @@ function audioInit() {
       AU.next += M.step; AU.step++;
     }
   }, 60);
-  // chim hót trong rừng
-  setInterval(() => { if (L.id === "forest" && Math.random() < .2) SFX.bird(); }, 500);
+  // chim hót trong rừng, nước nhỏ giọt và lửa tí tách trong hang
+  setInterval(() => {
+    if (L.id === "forest" && Math.random() < .2) SFX.bird();
+    if (L.id === "cave") { if (Math.random() < .12) SFX.drip(); if (Math.random() < .5) noiseHit(now(), .02, .025, 3500); }
+  }, 500);
 }
 function setAmbience() {
   if (!AU.ctx) return;
   const t = AU.ctx.currentTime;
   AU.waveBus.gain.setTargetAtTime(L.id === "beach" ? 1 : 0, t, .8);
-  AU.windBus.gain.setTargetAtTime(L.id === "forest" ? 1 : 0, t, .8);
+  AU.windBus.gain.setTargetAtTime(L.id === "forest" ? 1 : L.id === "cave" ? .6 : 0, t, .8);
 }
 function tone(f, t, dur, vol, type = "triangle", dest = AU.fx, slide) {
   const a = AU.ctx; if (!a) return;
@@ -315,6 +328,11 @@ const SFX = {
   push() { noiseHit(now(), .22, .14, 260); tone(70, now(), .2, .08, "sine"); },
   splash() { noiseHit(now(), .6, .2, 1800); for (let i = 0; i < 5; i++) tone(300 + Math.random() * 300, now() + .1 + i * .06, .12, .04, "sine", AU.fx, 900 + Math.random() * 600); },
   monkey() { for (let i = 0; i < 4; i++) tone(900 + Math.random() * 500, now() + i * .09, .07, .05, "square", AU.fx, 1400 + Math.random() * 400); },
+  drip() { const f = 1400 + Math.random() * 900; tone(f, now(), .12, .05, "sine", AU.rev, f * .45); },
+  plate(n) { tone([392, 494, 587, 784][n - 1] || 784, now(), .7, .09, "sine", AU.rev); tone(196, now(), .3, .06, "triangle"); },
+  wrong() { tone(220, now(), .35, .09, "square", AU.fx, 90); tone(233, now() + .05, .35, .06, "square", AU.fx, 95); },
+  rumble() { for (let i = 0; i < 8; i++) noiseHit(now() + i * .14, .3, .2, 180); tone(55, now(), 1.4, .12, "sine"); },
+  fire() { noiseHit(now(), .4, .18, 2400); tone(160, now(), .3, .05, "triangle", AU.fx, 320); },
   bird() {
     const t0 = now(), n = 2 + (Math.random() * 4 | 0), f0 = 2200 + Math.random() * 1500;
     for (let i = 0; i < n; i++) tone(f0, t0 + i * .11, .08, .02, "sine", AU.rev, f0 * (1.2 + Math.random() * .4));
@@ -334,6 +352,7 @@ const DIR = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 const tileAt = (x, y) => (x < 0 || y < 0 || x >= MW || y >= MH) ? "#" : grid[y][x];
 const rockAt = (x, y) => S.rocks.find(r => r.x === x && r.y === y);
 const foeAt = (x, y) => S.foes.find(f => f.x === x && f.y === y);
+const FOES = { c: ["crab"], s: ["snake"], h: ["bat"], j: ["bat", "v"] };
 function walkable(x, y) {
   const t = tileAt(x, y);
   if (t === "#" || L.solid.includes(t) || rockAt(x, y)) return false;
@@ -375,6 +394,9 @@ function drawPortrait(Ln) {
   else if (Ln.who === "item") {
     pctx.fillStyle = "rgba(255,220,140,.18)"; pctx.beginPath(); pctx.arc(10, 10, 8, 0, 7); pctx.fill();
     const ic = IC[Ln.icon]; pctx.drawImage(ic, 10 - (ic.width >> 1), 10 - (ic.height >> 1));
+  } else if (Ln.who === "mural") {
+    pctx.fillStyle = "#584d5c"; pctx.fillRect(0, 0, 20, 20);
+    ORDER.forEach((id, i) => pctx.drawImage(SYM[id].carve, 2 + (i % 2) * 9, 2 + (i >> 1) * 9));
   } else if (Ln.who === "sign") {
     pctx.fillStyle = "#6b4526"; pctx.fillRect(9, 9, 2, 9); pctx.fillStyle = "#b5824a"; pctx.fillRect(3, 4, 14, 8);
     pctx.fillStyle = "#3a2414"; pctx.fillRect(9, 5, 2, 4); pctx.fillRect(8, 8, 4, 1); pctx.fillRect(9, 9, 2, 1);
@@ -614,9 +636,9 @@ const BEACH = {
 // # cây rậm  . nền rừng  , đường đất  ~ suối  O đá đẩy được  N chuối  M khỉ  Y cây cổ thụ
 // R vách đá  E cửa hang  ^ đường về bãi biển  P Tí  s rắn
 const FOREST = {
-  id: "forest", name: "Màn 2 · Rừng Rậm", title: "RỪNG RẬM", label: "Rừng Rậm", next: null,
+  id: "forest", name: "Màn 2 · Rừng Rậm", title: "RỪNG RẬM", label: "Rừng Rậm", next: "cave",
   hurtText: "Ối! Bị rắn đớp vào chân... Làm lại màn này nào!",
-  doneText: "Có đuốc và 2/3 mảnh bản đồ trong tay, Tí bước vào hang tối... Hang Tối và Đỉnh Mai Rùa sẽ có trong bản đầy đủ.",
+  doneText: "Có đuốc và 2/3 mảnh bản đồ trong tay, Tí hít một hơi thật sâu rồi bước vào Hang Tối...",
   vign: .38,
   music: { bass: [110, 87.31, 98, 82.41], root: 220, scale: [0, 3, 5, 7, 10, 12, 15, 17, 19], step: .36, decay: .8, wave: "sine" },
   map: [
@@ -807,7 +829,7 @@ const FOREST = {
     if (started && (!S.f.met || (S.inv.banana >= 3 && !fed))) bang(x + 8, y - 17, t);
   }
 };
-const LV = { beach: BEACH, forest: FOREST };
+const LV = {};
 
 // ================= Vẽ dùng chung =================
 function glow(x, y, rx, ry, c, a) { C.globalCompositeOperation = "lighter"; C.globalAlpha = a; ell(x, y, rx, ry, c); C.globalAlpha = 1; C.globalCompositeOperation = "source-over"; }
@@ -903,11 +925,281 @@ function drawPlayer(t) {
   const bob = p.moving && p.m > .25 && p.m < .75 ? -1 : 0;
   const set = p.dir === "up" ? SPR.up : p.dir === "down" ? SPR.down : SPR.side;
   spr(set[f], x + 2, y - 3 + bob, p.dir === "left");
+  if (L.id === "cave" && S.inv.torch) {
+    const [hx, hy] = torchPos(); const fl = ((t * 10) | 0) % 3;
+    R(hx, hy, 1, 5, "#7a4a24"); R(hx - 1, hy - 3, 3, 3, "#ffa53a"); R(hx - 1, hy - 1, 3, 1, "#e2513a"); R(hx, hy - 4 - (fl === 1 ? 1 : 0), 1, 2, "#fff3a0");
+  }
   if (S.f.dig > 0) {
     const k = Math.sin(t * 18);
     C.save(); C.translate(Math.round(x + 13), Math.round(y + 2 + k * 2)); C.rotate(k * .4); C.drawImage(IC.shovel, -4, -4); C.restore();
   }
 }
+
+function torchPos() {
+  const p = S.p, [x, y] = lerpPos(p), bob = p.moving && p.m > .25 && p.m < .75 ? -1 : 0;
+  const o = { right: [13, 6], left: [2, 6], down: [13, 6], up: [2, 5] }[p.dir];
+  return [Math.round(x + o[0]), Math.round(y + o[1] + bob)];
+}
+function drawBat(f, t) {
+  const [x, y] = lerpPos(f), fl = ((t * 14 + f.x) | 0) % 2, cx = x + 8, cy = y + 5 + Math.round(Math.sin(t * 6 + f.x) * 1.5);
+  shadow(cx, y + 14, 4, 1, .25);
+  const b = "#2a1f33", w = "#3b2c48";
+  R(cx - 1, cy - 1, 3, 3, b); R(cx - 1, cy - 2, 1, 1, b); R(cx + 1, cy - 2, 1, 1, b);
+  if (fl) { R(cx - 5, cy - 2, 4, 1, w); R(cx - 6, cy - 3, 1, 1, w); R(cx + 2, cy - 2, 4, 1, w); R(cx + 6, cy - 3, 1, 1, w); R(cx - 3, cy - 1, 2, 1, w); R(cx + 2, cy - 1, 2, 1, w); }
+  else { R(cx - 5, cy + 1, 4, 1, w); R(cx - 6, cy + 2, 1, 1, w); R(cx + 2, cy + 1, 4, 1, w); R(cx + 6, cy + 2, 1, 1, w); R(cx - 3, cy, 2, 1, w); R(cx + 2, cy, 2, 1, w); }
+  R(cx - 1, cy, 1, 1, "#ff4a4a"); R(cx + 1, cy, 1, 1, "#ff4a4a");
+  f.eye = [cx, cy];
+}
+function chestAt(x, y, open, t) {
+  shadow(x + 8, y + 13, 7, 2, .2);
+  R(x + 1, y + 5, 14, 8, "#5a3416"); R(x + 2, y + 6, 12, 6, "#8b5a2b"); R(x + 2, y + 11, 12, 1, "#6e4220");
+  R(x + 4, y + 5, 1, 8, "#f2c14e"); R(x + 11, y + 5, 1, 8, "#f2c14e");
+  if (!open) {
+    R(x + 1, y + 1, 14, 5, "#5a3416"); R(x + 2, y + 1, 12, 4, "#a86b34"); R(x + 2, y + 1, 12, 1, "#c58448");
+    R(x + 4, y + 1, 1, 5, "#f2c14e"); R(x + 11, y + 1, 1, 5, "#f2c14e"); R(x + 7, y + 4, 2, 3, "#f2c14e"); R(x + 7, y + 5, 2, 1, "#5a3416");
+  } else {
+    R(x + 1, y - 3, 14, 4, "#5a3416"); R(x + 2, y - 2, 12, 3, "#7a4a22"); R(x + 2, y + 5, 12, 2, "#2a1608");
+    glow(x + 8, y + 4, 7, 4, "#ffcf6a", .25 + (.5 + .5 * Math.sin(t * 3)) * .2);
+  }
+}
+// Bóng tối: tính ánh sáng từng pixel trong khung nhìn, chia 4 bậc và hoà trộn kiểu pixel (dither)
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + .5) / 16);
+function drawDark(lights) {
+  const x0 = Math.max(0, Math.floor(VIEW.cx) - 4), y0 = Math.max(0, Math.floor(VIEW.cy) - 4);
+  const x1 = Math.min(VW, x0 + VIEW.w + 10), y1 = Math.min(VH, y0 + VIEW.h + 10);
+  for (let y = y0; y < y1; y++) lbuf.fill(0, y * VW + x0, y * VW + x1);
+  for (const l of lights) {
+    const r = l.r, r2 = r * r, bx0 = Math.max(x0, Math.floor(l.x - r)), bx1 = Math.min(x1, Math.ceil(l.x + r));
+    const by0 = Math.max(y0, Math.floor(l.y - r)), by1 = Math.min(y1, Math.ceil(l.y + r));
+    for (let y = by0; y < by1; y++) for (let x = bx0; x < bx1; x++) {
+      const dx = x - l.x, dy = y - l.y, d2 = dx * dx + dy * dy;
+      if (d2 < r2) { const v = (1 - Math.sqrt(d2) / r) * l.i, k = y * VW + x; if (v > lbuf[k]) lbuf[k] = v; }
+    }
+  }
+  const d = dimg.data;
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+    const k = y * VW + x, i = k * 4;
+    const q = Math.min(3, Math.floor(Math.min(1, lbuf[k] * 1.7) * 3 + BAYER[(y & 3) * 4 + (x & 3)] * .999)) / 3;
+    d[i] = 5; d[i + 1] = 4; d[i + 2] = 12; d[i + 3] = 236 * (1 - q);
+  }
+  dg.putImageData(dimg, 0, 0, x0, y0, x1 - x0, y1 - y0);
+  ctx.drawImage(dk, 0, 0);
+}
+
+// =====================================================================
+// MÀN 3: HANG TỐI
+// =====================================================================
+// # vách đá  . nền hang  ^ lối về rừng  L chậu lửa  x pha lê  A măng đá  W hình khắc
+// 1-4 phiến đá (mặt trời, trăng, sao, sóng)  G cửa đá  K rương  E lối ra  P Tí  h/j dơi
+const ORDER = [3, 1, 4, 2];
+const CAVE = {
+  id: "cave", name: "Màn 3 · Hang Tối", title: "HANG TỐI", label: "Hang Tối", next: null,
+  hurtText: "Ái! Bị dơi va trúng đầu... Làm lại màn này nào!",
+  doneText: "Ba mảnh bản đồ đã ghép lại: kho báu nằm trên Đỉnh Mai Rùa! Màn cuối sẽ có trong bản đầy đủ.",
+  vign: .3,
+  music: { bass: [73.42, 65.41, 58.27, 65.41], root: 293.66, scale: [0, 3, 5, 7, 10, 12, 15], step: .5, decay: 1.3, wave: "sine" },
+  map: [
+    "###############W##########",
+    "###..x####.........###..E#",
+    "##.....###...A...A..#...##",
+    "##..L...##.........L#..x##",
+    "###.....##..........#...##",
+    "####...###....j.....#...##",
+    "###.....#######.#####...##",
+    "##...h...............L..##",
+    "^P..L....#####...#####..##",
+    "##.......#.............###",
+    "###.x..###..L..1..L..#####",
+    "####...###...........G..K#",
+    "###....###..2.....3..#####",
+    "####..A..#...........#####",
+    "#####...h#..L..4..L..#####",
+    "##########################"
+  ],
+  solid: "^WLxAGKR",
+  base: () => ".",
+  intro: [
+    ti("Trong hang tối quá... May mà có cây đuốc của chú khỉ."),
+    ti("Nghe có tiếng đập cánh phành phạch đâu đây. Phải thật cẩn thận!"),
+    { n: "Mẹo", who: "item", icon: "torch", t: "Đi vào chậu lửa để thắp sáng. Tìm hình khắc trên vách hang để biết cách mở cửa đá." }
+  ],
+  setup() {
+    const L = this; L.pos = {}; L.braz = []; L.crys = []; L.stal = []; L.plates = [];
+    L.map.forEach((r, y) => [...r].forEach((ch, x) => {
+      if ("WGKE^".includes(ch)) L.pos[ch] = { x, y };
+      if (ch === "L") L.braz.push({ x, y });
+      if (ch === "x") L.crys.push({ x, y, s: hash(x, y, 60) });
+      if (ch === "A") L.stal.push({ x, y });
+      if ("1234".includes(ch)) L.plates.push({ x, y, id: +ch });
+    }));
+  },
+  walk(t) { return t === "E" ? S.inv.map >= 3 : true; },
+  buildBG() {
+    C = bgx; const map = this.map;
+    const wall = (x, y) => y < 0 || y >= MH || x < 0 || x >= MW || "#W^".includes(map[y][x]) && map[y][x] !== "^";
+    paintPixels(bgx, (x, y) => {
+      const tx = x >> 4, ty = y >> 4, ch = map[ty][tx], r = hash(x, y, 1), py = y & 15;
+      if (ch === "#" || ch === "W") {
+        if (!wall(tx, ty + 1)) {
+          if (py < 3) return "#1d1a22";
+          const band = Math.sin(y * 1.3 + Math.sin(x * .2) * 1.5);
+          return r < .06 ? "#2a2530" : band > .7 ? "#55495e" : band < -.6 ? "#2f2936" : "#41394a";
+        }
+        return r < .08 ? "#1b1820" : "#141218";
+      }
+      if (ch === "^") return x < 6 ? "#2c3a2a" : "#3a3540";
+      const crack = Math.abs(Math.sin(x * .21 + Math.sin(y * .13) * 2.4) * Math.sin(y * .19)) < .02;
+      return crack ? "#2a2630" : r < .06 ? "#36313d" : r < .11 ? "#57505f" : "#4a4452";
+    });
+    for (let ty = 0; ty < MH; ty++) for (let tx = 0; tx < MW; tx++) {
+      if (map[ty][tx] !== ".") continue;
+      const h = hash(tx, ty, 61), px = tx * T + 3 + hash(tx, ty, 62) * 9, py = ty * T + 4 + hash(tx, ty, 63) * 8;
+      if (h < .1) { R(px, py, 3, 2, "#6b6474"); R(px, py, 2, 1, "#8a8394"); }
+      else if (h < .16) { ell(px + 3, py + 2, 4, 2, "#2c3a4a"); R(px + 1, py + 1, 3, 1, "#5a7a90"); }
+      else if (h < .2) { R(px, py, 1, 1, "#7a7284"); R(px + 4, py + 3, 1, 1, "#7a7284"); }
+      if (ty > 0 && wall(tx, ty - 1)) { C.globalAlpha = .4; R(tx * T, ty * T, 16, 3, "#0a080d"); C.globalAlpha = 1; }
+    }
+    // hình khắc: bốn biểu tượng theo đúng thứ tự
+    const w = this.pos.W, wx = w.x * T - 16, wy = w.y * T + 2;
+    R(wx - 1, wy - 1, 50, 14, "#2a2530"); R(wx, wy, 48, 12, "#6a5e6e"); R(wx + 1, wy + 1, 46, 10, "#584d5c");
+    ORDER.forEach((id, i) => { C.globalAlpha = .9; C.drawImage(SYM[id].carve, wx + 3 + i * 11, wy + 3); C.globalAlpha = 1; if (i < 3) R(wx + 11 + i * 11, wy + 6, 1, 1, "#e0c896"); });
+    // lối về rừng
+    const e = this.pos["^"]; R(e.x * T, e.y * T + 2, 16, 12, "#2c3a2a"); R(e.x * T, e.y * T + 3, 6, 10, "#4a6a3a");
+    C = ctx;
+  },
+  buildLight(g) { g.fillStyle = "rgba(20,10,40,.12)"; g.fillRect(0, 0, VW, VH); },
+  update(dt, t) {
+    if (S.inv.torch && Math.random() < dt / 140) { const [hx, hy] = torchPos(); puff(hx, hy - 4, 1, { c: ["#ffb84d", "#ffd15c", "#ff7a2a"], glow: true, sp: 10, up: 20, g: -10, life: 700 }); }
+    for (const b of this.braz) if (S.f.lit && S.f.lit[b.x + "," + b.y] && Math.random() < dt / 200)
+      puff(b.x * T + 8, b.y * T + 2, 1, { c: ["#ffb84d", "#ffd15c"], glow: true, sp: 12, up: 25, g: -10, life: 800 });
+    if (Math.random() < dt / 900) { const x = VIEW.cx + Math.random() * VIEW.w, y = VIEW.cy + Math.random() * VIEW.h * .6; puff(x, y, 1, { c: ["#7fb4d8"], sp: 0, up: 0, g: 220, life: 600 }); }
+    if (S.f.solved && S.f.gateT < 1) {
+      S.f.gateT = Math.min(1, S.f.gateT + dt / 1400);
+      if (Math.random() < .4) puff(this.pos.G.x * T + 2 + Math.random() * 12, this.pos.G.y * T + 14, 1, { c: ["#6b6474", "#8a8394"], sp: 20, up: 10, g: 40, life: 500, s: 2 });
+    }
+  },
+  interact(x, y, t) {
+    if (t === "W") { S.f.read = true; say([{ n: "Hình khắc trên vách", who: "mural", t: "Bốn hình được khắc theo thứ tự: " + ORDER.map(i => SYM_NAME[i]).join(" → ") + "." }, ti("Chắc là phải bước lên các phiến đá theo đúng thứ tự này!")]); }
+    else if (t === "L") this.lightBraz(x, y);
+    else if (t === "G") say([ti(S.f.read ? "Cửa đá đóng chặt. Phải bước lên các phiến đá theo thứ tự trên vách." : "Một cánh cửa đá khổng lồ... Có cơ quan gì đó mở nó chăng?")]);
+    else if (t === "K") this.openChest();
+    else if (t === "E") say([ti("Có ánh sáng ngoài kia! Nhưng chưa tìm được mảnh bản đồ cuối cùng...")]);
+    else if (t === "^") say([ti("Lối ra Rừng Rậm. Chưa đến lúc quay về!")]);
+    else if (t === "x") say([ti("Pha lê phát sáng lấp lánh... đẹp quá!")]);
+    else if (t === "A") say([ti("Một cột măng đá nhọn hoắt, đừng va vào.")]);
+  },
+  lightBraz(x, y) {
+    S.f.lit = S.f.lit || {};
+    const k = x + "," + y;
+    if (S.f.lit[k]) return say([ti("Lửa cháy ấm quá.")]);
+    S.f.lit[k] = true; SFX.fire();
+    puff(x * T + 8, y * T + 4, 20, { c: ["#ffb84d", "#ffd15c", "#fff3a0"], glow: true, sp: 50, up: 40, g: -5, life: 900 });
+    toast("🔥 Đã thắp sáng chậu lửa");
+  },
+  arrive(t, x, y) {
+    if ("1234".includes(t) && !S.f.solved) {
+      S.f.seq = S.f.seq || [];
+      const id = +t; if (S.f.seq.includes(id)) return;
+      if (ORDER[S.f.seq.length] === id) {
+        S.f.seq.push(id); SFX.plate(S.f.seq.length);
+        puff(x * T + 8, y * T + 8, 14, { c: GOLD, glow: true, sp: 40, up: 30, g: 0, life: 800 });
+        if (S.f.seq.length === 4) this.solve();
+      } else {
+        S.f.seq = []; SFX.wrong(); S.shake = 300;
+        toast("Sai thứ tự! Các phiến đá tắt sáng");
+        if (!S.f.read && !S.f.hinted) { S.f.hinted = true; setTimeout(() => say([ti("Hình như phải theo thứ tự nào đó... Không biết có ai khắc gì trên vách hang không nhỉ?")]), 400); }
+      }
+    }
+    if (t === "E" && S.inv.map >= 3) complete();
+  },
+  solve() {
+    S.f.solved = true; S.f.gateT = 0; S.shake = 900; SFX.rumble();
+    const g = this.pos.G; grid[g.y][g.x] = ".";
+    setTimeout(() => say([ti("Ầm ầm... Cánh cửa đá ở phía đông đã mở ra!")]), 900);
+  },
+  openChest() {
+    if (S.f.chest) return say([ti("Rương trống rỗng rồi.")]);
+    S.f.chest = true; S.lock = true; SFX.chest();
+    const c = this.pos.K;
+    puff(c.x * T + 8, c.y * T + 6, 40, { c: GOLD, glow: true, sp: 70, up: 60, up0: 10, g: 15, life: 1400 });
+    setTimeout(() => {
+      S.lock = false;
+      give("map", "MẢNH BẢN ĐỒ cuối cùng! (3/3)", () => say([
+        ti("Đủ 3 mảnh rồi! Ghép lại xem nào..."),
+        item("map", "Ba mảnh ghép lại thành tấm bản đồ hoàn chỉnh: kho báu nằm trên ĐỈNH MAI RÙA!"),
+        ti("Có ánh sáng ở góc đông bắc hang, chắc là lối ra. Đi thôi!")
+      ]));
+    }, 900);
+  },
+  under(t) {
+    for (const pl of this.plates) {
+      const x = pl.x * T, y = pl.y * T, on = S.f.seq && S.f.seq.includes(pl.id) || S.f.solved;
+      R(x + 1, y + 1, 14, 14, "#2a2630"); R(x + 2, y + 2, 12, 12, on ? "#8a7444" : "#5a5464"); R(x + 2, y + 2, 12, 1, on ? "#b0955a" : "#6e6878");
+      spr(on ? SYM[pl.id].lit : SYM[pl.id].dim, x + 5, y + 5);
+      if (on) glow(x + 8, y + 8, 7, 7, "#ffcf6a", .18 + .08 * Math.sin(t * 4));
+    }
+    for (const c of this.crys) {
+      const x = c.x * T, y = c.y * T, sh = .5 + .5 * Math.sin(t * 2 + c.s * 9);
+      ell(x + 8, y + 13, 6, 2, "#1d1a22");
+      [[4, 6, 3, 9], [7, 2, 3, 13], [10, 5, 3, 10]].forEach(([ox, oy, w, h], i) => {
+        R(x + ox, y + oy, w, h, i === 1 ? "#7b5cff" : "#4fa8ff"); R(x + ox, y + oy, 1, h, "#c9bcff"); R(x + ox + 1, y + oy - 1, 1, 1, "#e9e2ff");
+      });
+      glow(x + 8, y + 8, 10, 10, "#8a6bff", .08 + sh * .08);
+    }
+    const g = this.pos.G;
+    if (!S.f.solved || S.f.gateT < 1) {
+      const x = g.x * T, y = g.y * T, off = Math.round((S.f.gateT || 0) * 15);
+      C.save(); C.beginPath(); C.rect(x, y - 2, 16, 18); C.clip();
+      R(x, y - off, 16, 16, "#3a3440"); R(x + 1, y + 1 - off, 14, 14, "#6a6272"); R(x + 1, y + 1 - off, 14, 1, "#8a8394");
+      R(x + 7, y + 2 - off, 2, 12, "#4a4452"); R(x + 3, y + 7 - off, 10, 2, "#4a4452"); R(x + 6, y + 6 - off, 4, 4, "#c9a066");
+      C.restore();
+    }
+    chestAt(this.pos.K.x * T, this.pos.K.y * T + 2, S.f.chest, t);
+    const e = this.pos.E; R(e.x * T + 2, e.y * T + 2, 12, 13, "#cfe6f0"); R(e.x * T + 4, e.y * T + 4, 8, 11, "#f4fbff");
+    if (S.inv.map >= 3 && !S.done) arrow(e.x * T + 8, e.y * T + 22, t);
+  },
+  ents(t, add) {
+    for (const b of this.braz) add(b.y * T + T, () => this.drawBraz(b, t));
+    for (const a of this.stal) add(a.y * T + T, () => {
+      const cx = a.x * T + 8, by = a.y * T + 14; shadow(cx + 1, by, 6, 2, .3);
+      for (let i = 0; i < 16; i++) { const w = Math.round(1 + i * .38); R(cx - w, by - 16 + i, w * 2 + 1, 1, i < 3 ? "#8a8394" : "#5f5868"); R(cx - w, by - 16 + i, 1, 1, "#9a93a4"); }
+    });
+  },
+  drawBraz(b, t) {
+    const x = b.x * T, y = b.y * T, lit = S.f.lit && S.f.lit[b.x + "," + b.y];
+    shadow(x + 8, y + 14, 6, 2, .3);
+    R(x + 6, y + 8, 4, 6, "#3a3440"); R(x + 4, y + 13, 8, 2, "#3a3440");
+    R(x + 2, y + 5, 12, 4, "#5f5868"); R(x + 3, y + 8, 10, 1, "#3a3440"); R(x + 2, y + 5, 12, 1, "#8a8394");
+    if (lit) {
+      const f = ((t * 10 + b.x) | 0) % 3;
+      R(x + 4, y + 1, 8, 4, "#e2513a"); R(x + 5, y - 1 - (f === 0 ? 1 : 0), 6, 4, "#ffa53a"); R(x + 6, y - 3 - f, 4, 4, "#ffd15c"); R(x + 7, y - 4 - (f === 2 ? 1 : 0), 2, 3, "#fff3a0");
+    } else { R(x + 4, y + 4, 8, 1, "#2a1f1a"); R(x + 6, y + 3, 1, 1, "#ff7a2a"); R(x + 9, y + 4, 1, 1, "#c94a1a"); }
+  },
+  over(t) {
+    const lights = [];
+    if (S.inv.torch) { const [hx, hy] = torchPos(); lights.push({ x: hx, y: hy - 3, r: 58 + Math.sin(t * 13) * 1.5 + Math.sin(t * 7.3) * 1.5, i: 1 }); }
+    for (const b of this.braz) {
+      const lit = S.f.lit && S.f.lit[b.x + "," + b.y];
+      lights.push({ x: b.x * T + 8, y: b.y * T + 3, r: lit ? 50 + Math.sin(t * 11 + b.x) * 1.5 : 9, i: lit ? 1 : .5 });
+    }
+    for (const c of this.crys) lights.push({ x: c.x * T + 8, y: c.y * T + 8, r: 26, i: .7 });
+    for (const pl of this.plates) if (S.f.solved || (S.f.seq && S.f.seq.includes(pl.id))) lights.push({ x: pl.x * T + 8, y: pl.y * T + 8, r: 18, i: .6 });
+    const e = this.pos.E; lights.push({ x: e.x * T + 8, y: e.y * T + 8, r: 40, i: 1 });
+    const w = this.pos["^"]; lights.push({ x: w.x * T + 4, y: w.y * T + 8, r: 24, i: .6 });
+    if (S.f.chest) lights.push({ x: this.pos.K.x * T + 8, y: this.pos.K.y * T + 6, r: 24, i: .8 });
+    drawDark(lights);
+    for (const l of lights) if (l.r > 30) glow(l.x, l.y, l.r * .55, l.r * .5, "#ff9a3a", .07);
+    for (const c of this.crys) glow(c.x * T + 8, c.y * T + 8, 12, 12, "#7b5cff", .1);
+    glow(e.x * T + 8, e.y * T + 8, 18, 16, "#cfe6ff", .12);
+    const [px, py] = lerpPos(S.p);
+    for (const f of S.foes) if (f.eye) {
+      const dx = f.eye[0] - px - 8, dy = f.eye[1] - py - 8;
+      if (dx * dx + dy * dy < 110 * 110) { R(f.eye[0] - 1, f.eye[1], 1, 1, "#ff5a5a"); R(f.eye[0] + 1, f.eye[1], 1, 1, "#ff5a5a"); glow(f.eye[0], f.eye[1], 3, 2, "#ff3a3a", .25); }
+    }
+  }
+};
+
+Object.assign(LV, { beach: BEACH, forest: FOREST, cave: CAVE });
 
 // ================= Nước =================
 const SEA_B = [[22, 92, 138], [30, 124, 163], [52, 165, 186]], SEA_L = [[36, 116, 160], [48, 148, 184], [92, 198, 206]];
@@ -968,8 +1260,8 @@ function resetLevel() {
   for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
     const ch = grid[y][x], base = L.base(y);
     if (ch === "P") { S.p = { x, y, ox: x, oy: y, m: 1, dur: 150, moving: false, dir: "down", steps: 0 }; grid[y][x] = base; }
-    if (ch === "c" || ch === "s") {
-      S.foes.push({ type: ch === "c" ? "crab" : "snake", x, y, ox: x, oy: y, m: 1, moving: false, d: hash(x, y) < .5 ? 1 : -1, timer: 300 + hash(y, x) * 500 });
+    if (FOES[ch]) {
+      S.foes.push({ type: FOES[ch][0], ax: FOES[ch][1] || "h", x, y, ox: x, oy: y, m: 1, moving: false, d: hash(x, y) < .5 ? 1 : -1, timer: 300 + hash(y, x) * 500 });
       grid[y][x] = base;
     }
     if (ch === "O") { S.rocks.push({ x, y, ox: x, oy: y, m: 1 }); grid[y][x] = base; }
@@ -1073,11 +1365,13 @@ function update(dt, t) {
     }
   }
   if (!frozen) for (const f of S.foes) {
-    if (f.moving) { f.m += dt / (f.type === "snake" ? 300 : 260); if (f.m >= 1) { f.m = 1; f.moving = false; } continue; }
+    const SP = { snake: [300, 380], crab: [260, 330], bat: [210, 180] }[f.type];
+    if (f.moving) { f.m += dt / SP[0]; if (f.m >= 1) { f.m = 1; f.moving = false; } continue; }
     f.timer -= dt; if (f.timer > 0) continue;
-    f.timer = (f.type === "snake" ? 380 : 330) + Math.random() * 160;
+    f.timer = SP[1] + Math.random() * 160;
     if (Math.random() < .15) { f.timer += 400; continue; }
-    if (foeOK(f.x + f.d, f.y)) { f.ox = f.x; f.oy = f.y; f.x += f.d; f.m = 0; f.moving = true; } else f.d *= -1;
+    const fx = f.ax === "v" ? 0 : f.d, fy = f.ax === "v" ? f.d : 0;
+    if (foeOK(f.x + fx, f.y + fy)) { f.ox = f.x; f.oy = f.y; f.x += fx; f.y += fy; f.m = 0; f.moving = true; } else f.d *= -1;
   }
   if (S.invT > 0) S.invT -= dt;
   if (S.shake > 0) S.shake -= dt;
@@ -1111,7 +1405,7 @@ function render(t) {
   C.globalAlpha = 1;
   const ents = [], add = (y, fn) => ents.push([y, fn]);
   L.ents(t, add);
-  S.foes.forEach(f => add(lerpPos(f)[1] + T, () => f.type === "crab" ? drawCrab(f, t) : drawSnake(f, t)));
+  S.foes.forEach(f => add(lerpPos(f)[1] + T, () => f.type === "crab" ? drawCrab(f, t) : f.type === "bat" ? drawBat(f, t) : drawSnake(f, t)));
   add(lerpPos(S.p)[1] + T + .1, () => drawPlayer(t));
   ents.sort((a, b) => a[0] - b[0]).forEach(e => e[1]());
   for (const q of P) {
@@ -1135,7 +1429,7 @@ function blit() {
   let ox = Math.round(VIEW.cx), oy = Math.round(VIEW.cy);
   if (S.shake > 0) { ox += Math.round((Math.random() - .5) * 4); oy += Math.round((Math.random() - .5) * 4); }
   out.imageSmoothingEnabled = false;
-  out.fillStyle = L.id === "forest" ? "#0b1a10" : "#0e2a3a"; out.fillRect(0, 0, cv.width, cv.height);
+  out.fillStyle = L.id === "forest" ? "#0b1a10" : L.id === "cave" ? "#050409" : "#0e2a3a"; out.fillRect(0, 0, cv.width, cv.height);
   out.drawImage(scene, 0, 0, VW, VH, -ox * s, -oy * s, VW * s, VH * s);
   const W_ = cv.width, H_ = cv.height, g = out.createRadialGradient(W_ / 2, H_ / 2, Math.min(W_, H_) * .42, W_ / 2, H_ / 2, Math.max(W_, H_) * .72);
   g.addColorStop(0, "rgba(6,12,20,0)"); g.addColorStop(1, "rgba(6,12,20," + L.vign + ")");
