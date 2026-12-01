@@ -25,7 +25,7 @@
 
   .dlg { position: absolute; left: 3%; right: 3%; bottom: 4%; display: none; gap: 12px; align-items: flex-start;
     background: var(--panel); border: 2px solid rgba(242,185,107,.5); border-radius: 10px; padding: 12px 14px 14px;
-    box-shadow: 0 8px 30px rgba(0,0,0,.5); cursor: pointer; animation: up .25s ease-out; }
+    box-shadow: 0 8px 30px rgba(0,0,0,.5); cursor: pointer; animation: up .25s ease-out; z-index: 5; }
   .dlg.show { display: flex; }
   .dlg canvas { width: 56px; height: 56px; image-rendering: pixelated; background: rgba(255,255,255,.06); border-radius: 8px; flex: none; }
   .dlg .nm { font-weight: 800; color: var(--amber); font-size: clamp(12px, 1.6vw, 15px); margin-bottom: 3px; letter-spacing: .03em; }
@@ -34,7 +34,18 @@
   @keyframes blink { 50% { opacity: 0; } }
   @keyframes up { from { transform: translateY(10px); opacity: 0; } }
 
-  .ov { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; padding: 6% 7%;
+  .banner { position: absolute; left: 0; right: 0; top: 18%; text-align: center; pointer-events: none; opacity: 0; transition: opacity .8s; z-index: 4; }
+  .banner.show { opacity: 1; }
+  .banner small { display: block; color: var(--amber); letter-spacing: .4em; font-size: clamp(10px, 1.3vw, 13px); text-transform: uppercase; text-shadow: 0 1px 8px rgba(0,0,0,.8); }
+  .banner b { display: block; font-weight: 400; font-size: clamp(26px, 5vw, 48px); letter-spacing: .16em; margin-top: 4px; text-shadow: 0 2px 18px rgba(0,0,0,.85); }
+  .toast { position: absolute; left: 50%; top: 14%; transform: translate(-50%, -6px); background: var(--panel); border: 1px solid rgba(242,185,107,.45);
+    border-radius: 999px; padding: 7px 16px; font-size: clamp(12px, 1.6vw, 15px); font-weight: 700; opacity: 0; transition: opacity .3s, transform .3s;
+    pointer-events: none; white-space: nowrap; z-index: 4; }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .fade { position: absolute; inset: 0; background: #05080b; opacity: 0; pointer-events: none; transition: opacity .6s; z-index: 8; }
+  .fade.show { opacity: 1; }
+
+  .ov { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; padding: 6% 7%; z-index: 6;
     background: linear-gradient(180deg, rgba(6,10,14,.1), rgba(6,10,14,.35) 40%, rgba(6,10,14,.88)); transition: opacity .9s; }
   .ov.hide { opacity: 0; pointer-events: none; }
   .ov .sub { color: var(--amber); letter-spacing: .32em; font-size: clamp(10px, 1.3vw, 13px); text-transform: uppercase; margin-bottom: 8px; }
@@ -45,8 +56,11 @@
   @keyframes sheen { to { background-position: 100% 0; } }
   .ov p { font-family: Georgia, "Palatino Linotype", serif; font-style: italic; font-size: clamp(13px, 1.7vw, 18px);
     color: rgba(246,239,227,.88); max-width: 54ch; margin-top: 10px; line-height: 1.5; }
-  .ov .go { margin-top: 18px; align-self: flex-start; background: var(--amber); color: #2a1a08; border: 0; border-radius: 999px;
+  .ov .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; align-items: center; }
+  .ov .go { background: var(--amber); color: #2a1a08; border: 0; border-radius: 999px;
     padding: 11px 24px; font-weight: 800; font-size: clamp(14px, 1.6vw, 17px); cursor: pointer; box-shadow: 0 6px 24px rgba(242,185,107,.35); }
+  .ov .alt { background: rgba(255,255,255,.08); color: var(--ink); border: 1px solid var(--line); border-radius: 999px; padding: 10px 18px;
+    font-weight: 700; font-size: clamp(13px, 1.5vw, 15px); cursor: pointer; }
   .ov .stats { display: flex; gap: 22px; margin-top: 12px; flex-wrap: wrap; }
   .ov .stats div { font-size: clamp(12px, 1.4vw, 14px); color: var(--dim); }
   .ov .stats b { display: block; font-size: clamp(18px, 2.4vw, 26px); color: var(--ink); }
@@ -70,33 +84,42 @@
     <span class="t">Kho Báu Đảo Rùa · Bản mẫu</span>
     <div class="btns">
       <button class="ib" id="muteBtn" title="Âm thanh (M)">🔊</button>
-      <button class="ib" id="resetBtn" title="Chơi lại màn">↻</button>
+      <button class="ib" id="resetBtn" title="Chơi lại màn này">↻</button>
     </div>
   </div>
   <div class="stage" id="stage">
     <canvas id="cv"></canvas>
+    <div class="banner" id="banner"><small id="bnSub"></small><b id="bnTitle"></b></div>
+    <div class="toast" id="toast"></div>
     <div class="dlg" id="dlg">
       <canvas id="portrait" width="20" height="20"></canvas>
       <div><div class="nm" id="nm"></div><div class="tx" id="tx"></div></div>
       <span class="more">▼</span>
     </div>
     <div class="ov" id="intro">
-      <div class="sub">Màn 1 · Bãi Biển</div>
+      <div class="sub">Một chuyến phiêu lưu nhỏ</div>
       <h1>KHO BÁU<br>ĐẢO RÙA</h1>
       <p>Một mảnh bản đồ trong chiếc chai trôi dạt đã đưa bé Tí đến hòn đảo của thuyền trưởng Râu Xám...</p>
-      <button class="go" id="startBtn">Bắt đầu phiêu lưu</button>
+      <div class="row">
+        <button class="go" id="startBtn">Bắt đầu phiêu lưu</button>
+        <button class="alt" id="freshBtn" hidden>Chơi lại từ đầu</button>
+      </div>
     </div>
     <div class="ov hide" id="done">
-      <div class="sub">Màn 1 · Bãi Biển</div>
+      <div class="sub" id="dSub"></div>
       <h1>HOÀN THÀNH!</h1>
       <div class="stats">
         <div><b id="stTime">0:00</b>Thời gian</div>
-        <div><b id="stHurt">0</b>Lần bị cua kẹp</div>
-        <div><b>1/3</b>Mảnh bản đồ</div>
+        <div><b id="stHurt">0</b>Lần bị thương</div>
+        <div><b id="stMap">1/3</b>Mảnh bản đồ</div>
       </div>
-      <p>Đây là bản mẫu. Rừng Rậm, Hang Tối và Đỉnh Mai Rùa sẽ có trong bản đầy đủ.</p>
-      <button class="go" id="againBtn">Chơi lại</button>
+      <p id="dText"></p>
+      <div class="row">
+        <button class="go" id="nextBtn"></button>
+        <button class="alt" id="againBtn">Chơi lại màn này</button>
+      </div>
     </div>
+    <div class="fade" id="fade"></div>
   </div>
   <div class="pad">
     <div class="dpad">
@@ -110,13 +133,23 @@
 <script>
 "use strict";
 // ================= Cơ bản =================
-const T = 16, W = 20, H = 13, VW = W * T, VH = H * T;
+const T = 16;
+let MW = 20, MH = 13, VW = MW * T, VH = MH * T;
 const $ = id => document.getElementById(id);
+const store = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k)); localStorage.setItem(k, JSON.stringify(v)); } catch (e) { return null; } };
+const mk = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
 const cv = $("cv"), out = cv.getContext("2d");
-const scene = document.createElement("canvas"); scene.width = VW; scene.height = VH;
-const ctx = scene.getContext("2d");
+const scene = mk(VW, VH), ctx = scene.getContext("2d");
+const bg = mk(VW, VH), bgx = bg.getContext("2d");
+const light = mk(VW, VH), lgx = light.getContext("2d");
+const wc = mk(VW, VH), wg = wc.getContext("2d");
+let wimg = wg.createImageData(VW, VH);
+function resizeLayers() {
+  for (const c of [scene, bg, light, wc]) { c.width = VW; c.height = VH; }
+  wimg = wg.createImageData(VW, VH);
+}
 // Phóng to theo bội số nguyên để mỗi pixel đều và sắc nét
-const VIEW = { s: 3, w: VW, h: VH, cx: 0, cy: 0, init: false };
+const VIEW = { s: 3, w: 320, h: 208, cx: 0, cy: 0, init: false };
 function fit() {
   const st = $("stage"), dpr = window.devicePixelRatio || 1;
   const pw = Math.round(st.clientWidth * dpr), ph = Math.round(st.clientHeight * dpr);
@@ -127,8 +160,6 @@ function fit() {
   cv.style.width = cv.width / dpr + "px"; cv.style.height = cv.height / dpr + "px";
   VIEW.init = false;
 }
-const store = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k)); localStorage.setItem(k, JSON.stringify(v)); } catch (e) { return null; } };
-const mk = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
 function hash(x, y, s = 0) {
   let n = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(s | 0, 982451653);
   n = Math.imul(n ^ (n >>> 13), 1274126177); n ^= n >>> 16; return (n >>> 0) / 4294967296;
@@ -136,35 +167,21 @@ function hash(x, y, s = 0) {
 let C = ctx;
 function R(x, y, w, h, c) { if (c) C.fillStyle = c; C.fillRect(Math.round(x), Math.round(y), w, h); }
 function ell(cx, cy, rx, ry, c) {
-  C.fillStyle = c; cx = Math.round(cx); cy = Math.round(cy); ry = Math.max(1, ry);
+  C.fillStyle = c; cx = Math.round(cx); cy = Math.round(cy); ry = Math.max(1, Math.round(ry)); rx = Math.max(0, rx);
   for (let dy = -ry; dy <= ry; dy++) { const w = Math.round(rx * Math.sqrt(Math.max(0, 1 - dy * dy / (ry * ry)))); C.fillRect(cx - w, cy + dy, 2 * w + 1, 1); }
 }
-function line(x0, y0, x1, y1, c) { const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) | 0; for (let i = 0; i <= n; i++) R(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, 1, 1, c); }
-
-// ================= Bản đồ =================
-// ~ nước  = cát ướt  . cát  g cỏ  b bụi rậm  T dừa  R đá  H lều  B thuyền
-// F ông lão  C rương  X dấu X  S biển báo  E lối vào rừng  P Tí  c cua
-const MAP = [
-  "~~~~~~~~~~~~~~~~~~~~",
-  "~~~~~~~~~~~~~~~~~~~~",
-  "~~~~~~~~B~~~~~~~~~~~",
-  "=====P==============",
-  "..F......T....RRRRR.",
-  "HH............R...R.",
-  "HH.....c......R.X.R.",
-  "..............R...R.",
-  "...T.....c....RR.RR.",
-  ".................c..",
-  "......C....T........",
-  "gggggggggTgggSgggTgg",
-  "bbbbbbbbbbbbEbbbbbbb"
-];
-const SOLID = new Set(["~", "B", "R", "H", "T", "b", "C", "F", "S"]);
-const DIR = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-const palms = [];
-MAP.forEach((r, y) => [...r].forEach((ch, x) => { if (ch === "T") palms.push({ x, y, s: hash(x, y, 5) }); }));
-const find = ch => { for (let y = 0; y < H; y++) { const x = MAP[y].indexOf(ch); if (x >= 0) return { x, y }; } };
-const POS = { F: find("F"), C: find("C"), X: find("X"), S: find("S"), E: find("E"), B: find("B") };
+function line(x0, y0, x1, y1, c) { const n = Math.max(1, Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) | 0); for (let i = 0; i <= n; i++) R(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, 1, 1, c); }
+function shadow(x, y, rx, ry, a = .22) { C.globalAlpha = a; ell(x, y, rx, ry, "#000"); C.globalAlpha = 1; }
+const HEX = {};
+const hex = h => HEX[h] || (HEX[h] = [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]);
+function paintPixels(g, fn) {
+  const img = g.createImageData(VW, VH), d = img.data;
+  for (let y = 0; y < VH; y++) for (let x = 0; x < VW; x++) {
+    const c = hex(fn(x, y)), i = (y * VW + x) * 4;
+    d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+}
 
 // ================= Sprite =================
 function sprite(rows, pal) {
@@ -194,7 +211,10 @@ const SPR = {
     { k: "#2b1d14", y: "#e7c06b", Y: "#b98f3c", s: "#e8b48a", e: "#1d130c", w: "#f2efe6", t: "#3e8c86", n: "#6b4a2b" }),
   crab: [[".O.O....O.O.", "O.O......O.O"], ["O.O......O.O", ".O.O....O.O."]].map(l =>
     sprite(["..we....ew..", "...O....O...", "oo.ohhhho.oo", "oooooooooooo", ".oooooooooo.", "..OOOOOOOO..", ...l],
-      { o: "#e2552f", O: "#9e2f18", w: "#ffffff", e: "#1d130c", h: "#ff8a5c" }))
+      { o: "#e2552f", O: "#9e2f18", w: "#ffffff", e: "#1d130c", h: "#ff8a5c" })),
+  monkey: sprite(["...kkkkkk...", "..kbbbbbbk..", "kkbbbbbbbbkk", "kfbffffffbfk", "kkbfeffefbkk", "..kffffffk..", "..kffkkffk..",
+    "...kbbbbk...", "..kbbffbbk..", ".kbbffffbbk.", ".kbbffffbbk.", "..kbbbbbbk..", "..kbk..kbk..", "..kk....kk.."],
+    { k: "#2b1a10", b: "#7a4a26", f: "#e8c39a", e: "#1d130c" })
 };
 const HEART = [".rr.rr.", "rwrrrrr", "rrrrrrr", ".rrrrr.", "..rrr..", "...r..."];
 const MAPP = ["pppppp..", "pppppppp", "pPpppxpp", "ppPpxppp", "pppPpppp", "pppppPpp", ".ppppppp", "..pppppp"];
@@ -204,96 +224,12 @@ const IC = {
   shovel: sprite(["......nn", ".....nn.", "....nn..", ".Ggnn...", "Gggg....", "Ggg.....", "GG......"], { n: "#a06a38", g: "#dfe3ea", G: "#8c939e" }),
   key: sprite([".yy.....", "y..y....", "y..yyyyy", "y..y.Y.Y", ".yy....."], { y: "#f2c14e", Y: "#c9952e" }),
   map: sprite(MAPP, { p: "#ead7a4", P: "#c4a66a", x: "#c0392b" }),
-  mapE: sprite(MAPP, { p: "#2c3a46", P: "#2c3a46", x: "#2c3a46" })
+  mapE: sprite(MAPP, { p: "#2c3a46", P: "#2c3a46", x: "#2c3a46" }),
+  banana: sprite(["......n.", ".....yn.", "....yyy.", "..yyyyY.", ".yyyyYY.", "yyyYYY..", ".YYY...."], { y: "#ffd84a", Y: "#d9a520", n: "#6b4520" }),
+  torch: sprite(["...yo...", "..yoo...", "..ooro..", "...rr...", "...nn...", "...nn...", "...nn...", "...nn..."], { y: "#fff3a0", o: "#ffa53a", r: "#e2513a", n: "#7a4a24" })
 };
-
-// ================= Nền tĩnh =================
-const bg = mk(VW, VH);
-function buildBG() {
-  const g = bg.getContext("2d"); C = g;
-  const img = g.createImageData(VW, VH), d = img.data;
-  const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
-  const col = {};
-  ["#efd29b", "#e2bf82", "#f8e4b6", "#e6c68c", "#d6b073", "#c9a265", "#e0bd84", "#6dbb4b", "#58a33c", "#8ed35f", "#fff27a", "#ff9fbf",
-    "#1c4f2a", "#c9a066", "#b48a52", "#97764a", "#1d6b93"].forEach(h => col[h] = hex(h));
-  for (let y = 0; y < VH; y++) for (let x = 0; x < VW; x++) {
-    const r = hash(x, y, 1), ty = y >> 4;
-    const grassTop = 177 + Math.round(1.4 * Math.sin(x * 0.45) + hash(x, 0, 7) * 2);
-    const onPath = Math.abs(x - 200) < 6 + hash(0, y, 9) * 2 && y > 183;
-    let c;
-    if (ty <= 2) c = "#1d6b93";
-    else if (onPath) c = y > 198 ? (r < .3 ? "#7d6040" : "#97764a") : (r < .15 ? "#b48a52" : "#c9a066");
-    else if (y >= 192) c = "#1c4f2a";
-    else if (y >= grassTop) c = r < .015 ? (r < .007 ? "#fff27a" : "#ff9fbf") : r < .1 ? "#58a33c" : r < .16 ? "#8ed35f" : "#6dbb4b";
-    else if (ty === 3) c = r < .08 ? "#c9a265" : r < .12 ? "#e0bd84" : "#d6b073";
-    else c = Math.sin(x * 0.28 + y * 0.9 + Math.sin(x * 0.05) * 3) > 0.93 ? "#e6c68c" : r < .06 ? "#e2bf82" : r < .1 ? "#f8e4b6" : "#efd29b";
-    const [R_, G_, B_] = col[c] || (col[c] = hex(c)), i = (y * VW + x) * 4;
-    d[i] = R_; d[i + 1] = G_; d[i + 2] = B_; d[i + 3] = 255;
-  }
-  g.putImageData(img, 0, 0);
-  // vỏ sò, sao biển
-  for (let ty = 4; ty <= 10; ty++) for (let tx = 0; tx < W; tx++) {
-    if (MAP[ty][tx] !== ".") continue;
-    const h = hash(tx, ty, 3), px = tx * T + 3 + hash(tx, ty, 4) * 9, py = ty * T + 4 + hash(tx, ty, 6) * 9;
-    if (h < .1) { R(px, py, 3, 2, "#f4b6c2"); R(px + 1, py - 1, 1, 1, "#fff1f4"); R(px, py + 2, 3, 1, "#d99aa8"); }
-    else if (h < .15) { const o = "#e8833a"; R(px + 2, py, 1, 5, o); R(px, py + 2, 5, 1, o); R(px + 1, py + 1, 3, 3, o); R(px + 2, py + 2, 1, 1, "#ffb56b"); }
-  }
-  // bụi rậm phía nam
-  for (let i = 0; i < 46; i++) {
-    const cx = i * 7.2 + hash(i, 1, 2) * 4, cy = 196 + hash(i, 2, 2) * 3, r = 5 + Math.round(hash(i, 3, 2) * 2);
-    if (Math.abs(cx - 200) < 12) continue;
-    ell(cx, cy + 2, r + 1, r, "#163f22"); ell(cx, cy, r, r - 1, "#24603a"); ell(cx - 1, cy - 2, r - 2, r - 3, "#357d45");
-    R(cx - 2, cy - 3, 2, 1, "#5aa85a");
-  }
-  // đá
-  for (let ty = 0; ty < H; ty++) for (let tx = 0; tx < W; tx++) {
-    if (MAP[ty][tx] !== "R") continue;
-    const cx = tx * T + 8, cy = ty * T + 9, rx = 7 + Math.round(hash(tx, ty, 8)), ry = 6 + Math.round(hash(tx, ty, 9));
-    ell(cx + 1, cy + 4, rx, 3, "#c9a56e");
-    ell(cx, cy, rx + 1, ry + 1, "#3f4046"); ell(cx, cy, rx, ry, "#8d9098");
-    ell(cx, cy + 3, rx - 1, ry - 3, "#6c6f77"); ell(cx - 2, cy - 2, rx - 3, ry - 3, "#a9acb4"); R(cx - 4, cy - 4, 3, 1, "#d3d6dc");
-    if (hash(tx, ty, 10) < .5) { R(cx + 1, cy - 5, 3, 1, "#6f9e4a"); R(cx + 2, cy - 4, 2, 1, "#5b8a3c"); }
-  }
-  C = ctx;
-}
-buildBG();
-
-// ================= Ánh sáng (vẽ sẵn) =================
-const light = mk(VW, VH);
-(() => {
-  const g = light.getContext("2d");
-  let gr = g.createRadialGradient(VW * .85, -30, 10, VW * .85, -30, VW * .95);
-  gr.addColorStop(0, "rgba(255,214,150,.18)"); gr.addColorStop(1, "rgba(255,214,150,0)");
-  g.fillStyle = gr; g.fillRect(0, 0, VW, VH);
-  gr = g.createRadialGradient(VW / 2, VH * .48, VH * .42, VW / 2, VH * .48, VW * .68);
-  gr.addColorStop(0, "rgba(8,16,28,0)"); gr.addColorStop(1, "rgba(8,16,28,.22)");
-  g.fillStyle = gr; g.fillRect(0, 0, VW, VH);
-})();
-
-// ================= Nước động =================
-const WH = 64, wc = mk(VW, WH), wg = wc.getContext("2d"), wimg = wg.createImageData(VW, WH);
-const BASE = [[22, 92, 138], [30, 124, 163], [52, 165, 186]], LIGHT = [[36, 116, 160], [48, 148, 184], [92, 198, 206]];
-function drawWater(t) {
-  const d = wimg.data, swell = 4.5 * (0.5 + 0.5 * Math.sin(t * 0.6));
-  for (let x = 0; x < VW; x++) {
-    const edge = 50.5 + swell + 1.6 * Math.sin(x * 0.13 + t * 0.8) + 0.8 * Math.sin(x * 0.31 - t * 1.3);
-    const wet = 59 + 1.2 * Math.sin(x * 0.13);
-    for (let y = 0; y < WH; y++) {
-      const i = (y * VW + x) * 4;
-      let c, a = 255;
-      if (y < edge) {
-        const v = Math.sin(x * 0.16 + t * 1.1 + Math.sin(y * 0.35 + t * 0.7) * 1.6) + Math.sin(y * 0.5 - t * 0.9 + x * 0.04);
-        const dep = y < edge - 30 ? 0 : y < edge - 13 ? 1 : 2;
-        c = v > 1.74 ? [232, 250, 255] : v > 1.05 ? LIGHT[dep] : BASE[dep];
-        if (y > edge - 2.2) c = [244, 251, 249];
-        else if (y > edge - 4.5 && (x + ((t * 7) | 0)) % 6 === 0) c = [206, 238, 238];
-      } else if (y < wet) { c = [110, 80, 45]; a = 46; }
-      else { d[i + 3] = 0; continue; }
-      d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = a;
-    }
-  }
-  wg.putImageData(wimg, 0, 0);
-}
+const FONT = { 0: "111101101101111", 1: "010110010010111", 2: "111001111100111", 3: "111001111001111", "/": "001001010100100" };
+function text(str, x, y, c) { [...str].forEach((ch, i) => { const f = FONT[ch]; if (f) for (let k = 0; k < 15; k++) if (f[k] === "1") R(x + i * 4 + k % 3, y + ((k / 3) | 0), 1, 1, c); }); }
 
 // ================= Âm thanh (Web Audio, không dùng file) =================
 const AU = { ctx: null, muted: !!store("khobau-muted") };
@@ -311,29 +247,45 @@ function audioInit() {
   const nb = a.createBuffer(1, a.sampleRate * 3, a.sampleRate), nd = nb.getChannelData(0);
   for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
   AU.noise = nb;
-  // tiếng sóng: nhiễu lọc thấp, âm lượng dâng hạ chậm
+  const lfo = a.createOscillator(); lfo.frequency.value = .095; lfo.start();
+  // sóng biển: nhiễu lọc thấp, dâng hạ chậm
   const src = a.createBufferSource(); src.buffer = nb; src.loop = true;
   const lp = a.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 520;
-  const wg_ = a.createGain(); wg_.gain.value = .07;
-  const lfo = a.createOscillator(); lfo.frequency.value = .095;
-  const lg = a.createGain(); lg.gain.value = .055; lfo.connect(lg); lg.connect(wg_.gain);
+  const wave = a.createGain(); wave.gain.value = .07;
+  const lg = a.createGain(); lg.gain.value = .055; lfo.connect(lg); lg.connect(wave.gain);
   const lg2 = a.createGain(); lg2.gain.value = 260; lfo.connect(lg2); lg2.connect(lp.frequency);
-  src.connect(lp); lp.connect(wg_); wg_.connect(AU.master); src.start(); lfo.start();
-  // nhạc nền ngũ cung nhẹ nhàng
-  const BASS = [130.81, 110, 87.31, 98], PENT = [0, 2, 4, 7, 9, 12, 14, 16, 19];
+  AU.waveBus = a.createGain(); AU.waveBus.gain.value = 0;
+  src.connect(lp); lp.connect(wave); wave.connect(AU.waveBus); AU.waveBus.connect(AU.master); src.start();
+  // gió rừng: nhiễu dải giữa, rất nhỏ
+  const src2 = a.createBufferSource(); src2.buffer = nb; src2.loop = true;
+  const bp = a.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 380; bp.Q.value = .6;
+  AU.windBus = a.createGain(); AU.windBus.gain.value = 0;
+  const wg2 = a.createGain(); wg2.gain.value = .05; const lg3 = a.createGain(); lg3.gain.value = .03; lfo.connect(lg3); lg3.connect(wg2.gain);
+  src2.connect(bp); bp.connect(wg2); wg2.connect(AU.windBus); AU.windBus.connect(AU.master); src2.start(.5);
+  setAmbience();
+  // nhạc nền ngũ cung, mỗi màn một giai điệu
   let mi = 3; AU.next = a.currentTime + .2; AU.step = 0;
   setInterval(() => {
+    const M = L.music;
     while (AU.next < a.currentTime + .3) {
       const s = AU.step % 8, bar = Math.floor(AU.step / 8) % 4, t = AU.next;
-      if (s === 0) tone(BASS[bar], t, 1.6, .08, "sine", AU.mus);
-      if (s === 4) tone(BASS[bar] * 1.5, t, 1, .045, "sine", AU.mus);
+      if (s === 0) tone(M.bass[bar], t, 1.6, .08, "sine", AU.mus);
+      if (s === 4) tone(M.bass[bar] * 1.5, t, 1, .045, "sine", AU.mus);
       if (Math.random() < (s % 2 ? .28 : .55)) {
-        mi = Math.max(0, Math.min(PENT.length - 1, mi + Math.floor(Math.random() * 3) - 1));
-        tone(523.25 * Math.pow(2, PENT[mi] / 12) / 2, t, .55, .04, "triangle", AU.mus);
+        mi = Math.max(0, Math.min(M.scale.length - 1, mi + Math.floor(Math.random() * 3) - 1));
+        tone(M.root * Math.pow(2, M.scale[mi] / 12), t, M.decay, .04, M.wave, AU.mus);
       }
-      AU.next += .3; AU.step++;
+      AU.next += M.step; AU.step++;
     }
   }, 60);
+  // chim hót trong rừng
+  setInterval(() => { if (L.id === "forest" && Math.random() < .2) SFX.bird(); }, 500);
+}
+function setAmbience() {
+  if (!AU.ctx) return;
+  const t = AU.ctx.currentTime;
+  AU.waveBus.gain.setTargetAtTime(L.id === "beach" ? 1 : 0, t, .8);
+  AU.windBus.gain.setTargetAtTime(L.id === "forest" ? 1 : 0, t, .8);
 }
 function tone(f, t, dur, vol, type = "triangle", dest = AU.fx, slide) {
   const a = AU.ctx; if (!a) return;
@@ -352,13 +304,21 @@ function noiseHit(t, dur, vol, freq) {
 }
 const now = () => AU.ctx ? AU.ctx.currentTime : 0;
 const SFX = {
-  step() { noiseHit(now(), .05, .05, 1600); },
-  blip(who) { tone((who === "old" ? 300 : who === "ti" ? 560 : 440) + Math.random() * 40, now(), .04, .03, "square"); },
+  step() { noiseHit(now(), .05, .05, L.id === "forest" ? 1100 : 1600); },
+  blip(who) { tone((who === "old" ? 300 : who === "ti" ? 560 : who === "monkey" ? 880 : 440) + Math.random() * 60, now(), .04, .03, "square"); },
   pickup() { [523, 659, 784, 1047].forEach((f, i) => { tone(f, now() + i * .08, .3, .1); tone(f, now() + i * .08, .3, .05, "sine", AU.rev); }); },
+  small() { [659, 988].forEach((f, i) => tone(f, now() + i * .07, .25, .09)); },
   dig() { for (let i = 0; i < 4; i++) noiseHit(now() + i * .2, .14, .16, 700); },
   hurt() { tone(440, now(), .28, .1, "square", AU.fx, 110); },
   chest() { [784, 988, 1175, 1568, 1976].forEach((f, i) => tone(f, now() + i * .11, .9, .07, "sine", AU.rev)); tone(196, now(), .4, .08, "triangle"); },
-  fanfare() { [523, 659, 784, 1047, 0, 784, 1047].forEach((f, i) => f && tone(f, now() + i * .13, .5, .1)); }
+  fanfare() { [523, 659, 784, 1047, 0, 784, 1047].forEach((f, i) => f && tone(f, now() + i * .13, .5, .1)); },
+  push() { noiseHit(now(), .22, .14, 260); tone(70, now(), .2, .08, "sine"); },
+  splash() { noiseHit(now(), .6, .2, 1800); for (let i = 0; i < 5; i++) tone(300 + Math.random() * 300, now() + .1 + i * .06, .12, .04, "sine", AU.fx, 900 + Math.random() * 600); },
+  monkey() { for (let i = 0; i < 4; i++) tone(900 + Math.random() * 500, now() + i * .09, .07, .05, "square", AU.fx, 1400 + Math.random() * 400); },
+  bird() {
+    const t0 = now(), n = 2 + (Math.random() * 4 | 0), f0 = 2200 + Math.random() * 1500;
+    for (let i = 0; i < n; i++) tone(f0, t0 + i * .11, .08, .02, "sine", AU.rev, f0 * (1.2 + Math.random() * .4));
+  }
 };
 function setMute(m) {
   AU.muted = m; store("khobau-muted", m); $("muteBtn").textContent = m ? "🔇" : "🔊";
@@ -366,107 +326,80 @@ function setMute(m) {
 }
 setMute(AU.muted);
 
-// ================= Trạng thái game =================
-let grid, S, started = false;
+// ================= Trạng thái chung =================
+let L, grid, S, started = false;
 const P = [];
-function newGame() {
-  grid = MAP.map(r => r.split(""));
-  S = { hearts: 3, inv: { shovel: false, key: false, map: 0 }, dug: false, chestOpen: false, done: false, lock: false,
-    invT: 0, shake: 0, hurts: 0, bumpReady: true, prints: [], t0: performance.now(), glint: 0, dig: 0, p: null, crabs: [] };
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const ch = grid[y][x], base = y === 3 ? "=" : y === 11 ? "g" : ".";
-    if (ch === "P") { S.p = { x, y, ox: x, oy: y, m: 1, moving: false, dir: "down", steps: 0 }; grid[y][x] = base; }
-    if (ch === "c") { S.crabs.push({ x, y, ox: x, oy: y, m: 1, moving: false, d: hash(x, y) < .5 ? 1 : -1, timer: 300 + hash(y, x) * 500 }); grid[y][x] = base; }
-  }
-  P.length = 0; D = null; dlgEl.classList.remove("show"); held.length = 0;
+let INV0 = { shovel: false, key: false, map: 0, torch: false, banana: 0 };
+const DIR = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+const tileAt = (x, y) => (x < 0 || y < 0 || x >= MW || y >= MH) ? "#" : grid[y][x];
+const rockAt = (x, y) => S.rocks.find(r => r.x === x && r.y === y);
+const foeAt = (x, y) => S.foes.find(f => f.x === x && f.y === y);
+function walkable(x, y) {
+  const t = tileAt(x, y);
+  if (t === "#" || L.solid.includes(t) || rockAt(x, y)) return false;
+  return L.walk ? L.walk(t, x, y) : true;
 }
-const tileAt = (x, y) => (x < 0 || y < 0 || x >= W || y >= H) ? "#" : grid[y][x];
-function walkable(x, y) { const t = tileAt(x, y); if (t === "#" || SOLID.has(t)) return false; if (t === "E") return S.inv.map > 0; return true; }
-function crabOK(x, y) { const t = tileAt(x, y); return t !== "#" && t !== "E" && !SOLID.has(t) && !S.crabs.some(c => c.x === x && c.y === y); }
+function foeOK(x, y) {
+  const t = tileAt(x, y);
+  return t !== "#" && !L.solid.includes(t) && !"EoN".includes(t) && !rockAt(x, y) && !foeAt(x, y);
+}
+const lerpPos = o => [(o.ox + (o.x - o.ox) * o.m) * T, (o.oy + (o.y - o.oy) * o.m) * T];
 
-// ================= Hạt =================
 function puff(x, y, n, o) {
   for (let i = 0; i < n; i++) P.push({ x, y, vx: (Math.random() - .5) * (o.sp || 30), vy: -Math.random() * (o.up || 30) - (o.up0 || 0),
-    g: o.g ?? 60, life: (o.life || 600) * (.6 + Math.random() * .6), t: 0, c: o.c[(Math.random() * o.c.length) | 0], glow: o.glow, s: o.s || 1 });
+    g: o.g ?? 60, life: (o.life || 600) * (.6 + Math.random() * .6), t: 0, c: o.c[(Math.random() * o.c.length) | 0], glow: o.glow, s: o.s || 1,
+    sway: o.sway, ph: Math.random() * 6 });
 }
 const DUST = ["#e2bf82", "#f8e4b6", "#d6b073"], GOLD = ["#ffe08a", "#ffd15c", "#fff4c8", "#ffb84d"];
 
-// ================= Hội thoại =================
+// ================= Hội thoại, thông báo =================
 const dlgEl = $("dlg"), nmEl = $("nm"), txEl = $("tx"), pc = $("portrait"), pctx = pc.getContext("2d");
 let D = null;
-const ti = t => ({ n: "Tí", who: "ti", t }), old = t => ({ n: "Ông lão đánh cá", who: "old", t }), item = (icon, t) => ({ n: "", who: "item", icon, t });
+const ti = t => ({ n: "Tí", who: "ti", t }), old = t => ({ n: "Ông lão đánh cá", who: "old", t }),
+  monkey = t => ({ n: "Chú khỉ", who: "monkey", t }), item = (icon, t) => ({ n: "", who: "item", icon, t });
 function say(lines, cb) { D = { lines, i: 0, n: 0, acc: 0, cb }; held.length = 0; S.queued = null; dlgEl.classList.add("show"); showLine(); }
-function showLine() { const L = D.lines[D.i]; nmEl.textContent = L.n; txEl.textContent = ""; D.n = 0; drawPortrait(L); }
+function showLine() { const Ln = D.lines[D.i]; nmEl.textContent = Ln.n; txEl.textContent = ""; D.n = 0; drawPortrait(Ln); }
 function advance() {
   if (!D) return;
-  const L = D.lines[D.i];
-  if (D.n < L.t.length) { D.n = L.t.length; txEl.textContent = L.t; return; }
+  const Ln = D.lines[D.i];
+  if (D.n < Ln.t.length) { D.n = Ln.t.length; txEl.textContent = Ln.t; return; }
   D.i++;
   if (D.i >= D.lines.length) { const cb = D.cb; D = null; dlgEl.classList.remove("show"); S.bumpReady = false; cb && cb(); }
   else showLine();
 }
-function drawPortrait(L) {
+function drawPortrait(Ln) {
   pctx.clearRect(0, 0, 20, 20);
-  if (L.who === "ti") pctx.drawImage(SPR.down[0], 0, 0, 12, 13, 4, 5, 12, 13);
-  else if (L.who === "old") pctx.drawImage(SPR.old, 0, 0, 12, 14, 4, 4, 12, 14);
-  else if (L.who === "item") {
+  if (Ln.who === "ti") pctx.drawImage(SPR.down[0], 0, 0, 12, 13, 4, 5, 12, 13);
+  else if (Ln.who === "old") pctx.drawImage(SPR.old, 0, 0, 12, 14, 4, 4, 12, 14);
+  else if (Ln.who === "monkey") pctx.drawImage(SPR.monkey, 0, 0, 12, 12, 4, 5, 12, 12);
+  else if (Ln.who === "item") {
     pctx.fillStyle = "rgba(255,220,140,.18)"; pctx.beginPath(); pctx.arc(10, 10, 8, 0, 7); pctx.fill();
-    const ic = IC[L.icon]; pctx.drawImage(ic, 10 - (ic.width >> 1), 10 - (ic.height >> 1));
-  } else if (L.who === "sign") {
+    const ic = IC[Ln.icon]; pctx.drawImage(ic, 10 - (ic.width >> 1), 10 - (ic.height >> 1));
+  } else if (Ln.who === "sign") {
     pctx.fillStyle = "#6b4526"; pctx.fillRect(9, 9, 2, 9); pctx.fillStyle = "#b5824a"; pctx.fillRect(3, 4, 14, 8);
     pctx.fillStyle = "#3a2414"; pctx.fillRect(9, 5, 2, 4); pctx.fillRect(8, 8, 4, 1); pctx.fillRect(9, 9, 2, 1);
   }
 }
+let toastT;
+function toast(msg) { const el = $("toast"); el.textContent = msg; el.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("show"), 1800); }
+function banner() {
+  $("bnSub").textContent = L.name; $("bnTitle").textContent = L.title;
+  const b = $("banner"); b.classList.add("show"); setTimeout(() => b.classList.remove("show"), 2300);
+}
 
-// ================= Tương tác =================
-function interactAt(x, y) {
-  const t = tileAt(x, y);
-  if (t === "F") talkOld();
-  else if (t === "C") openChest();
-  else if (t === "S") say([{ n: "Tấm biển", who: "sign", t: "↓ RỪNG RẬM ↓  Ai không có bản đồ thì đừng vào, kẻo lạc mãi mãi!" }]);
-  else if (t === "B") say([ti("Chiếc thuyền nhỏ của mình. Chưa tìm thấy kho báu thì chưa về đâu!")]);
-  else if (t === "H") say([ti("Túp lều của ông lão. Trong đó thơm mùi cá nướng quá...")]);
-  else if (t === "E") say([ti("Lối này dẫn vào Rừng Rậm... Phải tìm được mảnh bản đồ ở bãi biển trước đã.")]);
-  else if (t === "X" && !S.dug) say([ti(S.inv.shovel ? "Dấu X đây rồi! Đứng lên đó để đào." : "Một dấu X vẽ trên cát... Giá mà có cái xẻng!")]);
-}
-function talkOld() {
-  if (!S.inv.shovel) say([
-    old("Ồ, một cậu bé! Cháu đến đảo Rùa bằng chiếc thuyền nhỏ kia à?"),
-    ti("Dạ! Cháu nhặt được mảnh bản đồ trong một cái chai. Nó dẫn tới kho báu của thuyền trưởng Râu Xám!"),
-    old("Hà hà! Ta nghe chuyện ấy từ hồi còn bé tí như cháu."),
-    old("Người xưa kể rằng Râu Xám chôn một chiếc chìa khóa dưới cát, chỗ có dấu X sau dãy đá bên phải."),
-    old("Cầm lấy cái xẻng này. Mà cẩn thận lũ cua nhé, chúng kẹp đau lắm đấy!")
-  ], () => give("shovel", "Nhận được XẺNG! Hãy tìm dấu X sau dãy đá."));
-  else if (!S.inv.key && !S.chestOpen) say([old("Dấu X nằm sau dãy đá bên phải. Lối vào ở phía dưới, coi chừng con cua gác cửa!")]);
-  else if (!S.chestOpen) say([old("Chìa khóa gỉ kia à? Ta từng thấy một cái rương cũ gần mấy cây dừa phía nam.")]);
-  else say([old("Mảnh bản đồ đầu tiên! Lối vào Rừng Rậm ở phía nam, cạnh tấm biển. Đi cẩn thận nhé cháu!")]);
-}
-function give(k, text, cb) {
+// ================= Hành động chung =================
+function give(k, txt, cb) {
   if (k === "map") S.inv.map++; else S.inv[k] = true;
   SFX.pickup();
   puff(S.p.x * T + 8, S.p.y * T + 2, 16, { c: GOLD, glow: true, sp: 50, up: 40, g: 10, life: 900 });
-  say([item(k, text)], cb);
-}
-function startDig() {
-  S.lock = true; S.dig = 900; SFX.dig();
-}
-function openChest() {
-  if (S.chestOpen) return say([ti("Rương trống rỗng rồi.")]);
-  if (!S.inv.key) return say([ti("Một cái rương cũ, khóa chặt. Phải có chìa khóa mới mở được.")]);
-  S.chestOpen = true; S.inv.key = false; S.lock = true; SFX.chest();
-  const cx = POS.C.x * T + 8, cy = POS.C.y * T + 6;
-  puff(cx, cy, 40, { c: GOLD, glow: true, sp: 70, up: 60, up0: 10, g: 15, life: 1400 });
-  setTimeout(() => {
-    S.lock = false;
-    give("map", "MẢNH BẢN ĐỒ thứ nhất! (1/3)", () => say([ti("Có vẽ một khu rừng và một cái hang... Phải vào Rừng Rậm thôi!")]));
-  }, 900);
+  say([item(k, txt)], cb);
 }
 function hurt() {
   S.hearts--; S.hurts++; S.invT = 1600; S.shake = 260; SFX.hurt();
   puff(S.p.x * T + 8, S.p.y * T + 6, 12, { c: ["#ff6b6b", "#ffd1d1", "#e5484d"], sp: 60, up: 40, life: 500 });
   if (S.hearts <= 0) {
     S.lock = true;
-    setTimeout(() => say([ti("Ối ối! Bị cua kẹp đau quá... Làm lại từ đầu nào!")], () => { newGame(); }), 450);
+    setTimeout(() => say([ti(L.hurtText)], () => resetLevel()), 450);
   }
 }
 function complete() {
@@ -474,127 +407,430 @@ function complete() {
   const s = Math.round((performance.now() - S.t0) / 1000);
   $("stTime").textContent = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
   $("stHurt").textContent = S.hurts;
+  $("stMap").textContent = S.inv.map + "/3";
+  $("dSub").textContent = L.name;
+  $("dText").textContent = L.doneText;
+  $("nextBtn").textContent = L.next ? "Tiếp tục: " + LV[L.next].label + " →" : "Chơi lại từ đầu";
+  if (L.next) { INV0 = { ...S.inv, key: false, banana: 0 }; store("khobau-save", { level: L.next, inv: INV0 }); }
   setTimeout(() => $("done").classList.remove("hide"), 700);
 }
 
-// ================= Điều khiển =================
-const held = [];
-const KEYS = { ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down", ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right" };
-function press(d) { const i = held.indexOf(d); if (i >= 0) held.splice(i, 1); held.push(d); S.bumpReady = true; S.queued = d; }
-function release(d) { const i = held.indexOf(d); if (i >= 0) held.splice(i, 1); }
-function action() {
-  if (!started) return startGame();
-  if (!$("done").classList.contains("hide")) return restart();
-  if (D) return advance();
-  if (S.lock) return;
-  const [dx, dy] = DIR[S.p.dir]; interactAt(S.p.x + dx, S.p.y + dy);
-}
-document.addEventListener("keydown", e => {
-  if (KEYS[e.code]) { e.preventDefault(); if (!e.repeat) press(KEYS[e.code]); }
-  else if (e.code === "Space" || e.code === "Enter") { e.preventDefault(); if (!e.repeat) action(); }
-  else if (e.code === "KeyM") setMute(!AU.muted);
-});
-document.addEventListener("keyup", e => { if (KEYS[e.code]) release(KEYS[e.code]); });
-window.addEventListener("blur", () => held.length = 0);
-document.querySelectorAll(".dpad button").forEach(b => {
-  const d = b.dataset.d;
-  b.addEventListener("pointerdown", e => { e.preventDefault(); b.setPointerCapture(e.pointerId); press(d); });
-  ["pointerup", "pointercancel", "lostpointercapture"].forEach(ev => b.addEventListener(ev, () => release(d)));
-});
-$("aBtn").addEventListener("pointerdown", e => { e.preventDefault(); action(); });
-dlgEl.addEventListener("click", advance);
-$("startBtn").onclick = startGame;
-$("againBtn").onclick = restart;
-$("resetBtn").onclick = () => { if (started) restart(); };
-$("muteBtn").onclick = () => setMute(!AU.muted);
-
-function startGame() {
-  if (started) return;
-  audioInit(); started = true; S.t0 = performance.now();
-  $("intro").classList.add("hide");
-  setTimeout(() => say([
+// =====================================================================
+// MÀN 1: BÃI BIỂN
+// =====================================================================
+const BEACH = {
+  id: "beach", name: "Màn 1 · Bãi Biển", title: "BÃI BIỂN", label: "Bãi Biển", next: "forest",
+  hurtText: "Ối ối! Bị cua kẹp đau quá... Làm lại màn này nào!",
+  doneText: "Mảnh bản đồ đầu tiên đã về tay. Phía trước là Rừng Rậm, nơi có tiếng chim hót và... tiếng khỉ kêu?",
+  vign: .22,
+  music: { bass: [130.81, 110, 87.31, 98], root: 261.63, scale: [0, 2, 4, 7, 9, 12, 14, 16, 19], step: .3, decay: .55, wave: "triangle" },
+  map: [
+    "~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~B~~~~~~~~~~~",
+    "=====P==============",
+    "..F......T....RRRRR.",
+    "HH............R...R.",
+    "HH.....c......R.X.R.",
+    "..............R...R.",
+    "...T.....c....RR.RR.",
+    ".................c..",
+    "......C....T........",
+    "gggggggggTgggSgggTgg",
+    "bbbbbbbbbbbbEbbbbbbb"
+  ],
+  solid: "~BRHTbCFS",
+  base: y => y === 3 ? "=" : y === 11 ? "g" : ".",
+  intro: [
     ti("Đảo Rùa đây rồi! Bản đồ trong chai nói kho báu được chia làm 3 mảnh..."),
     ti("Ông lão đang câu cá kia trông có vẻ biết chuyện. Thử đến hỏi xem!"),
     { n: "Mẹo", who: "item", icon: "map", t: "Đi thẳng vào người hoặc đồ vật để nói chuyện và tương tác. Tránh xa lũ cua!" }
-  ]), 900);
-}
-function restart() { $("done").classList.add("hide"); newGame(); }
-
-// ================= Cập nhật =================
-function tryMove(d) {
-  const p = S.p, [dx, dy] = DIR[d]; p.dir = d;
-  const nx = p.x + dx, ny = p.y + dy;
-  if (walkable(nx, ny)) {
-    if (p.y >= 3 && p.y <= 10) { S.prints.push({ x: p.x * T + 8, y: p.y * T + 12, v: dy !== 0, t: 0 }); if (S.prints.length > 40) S.prints.shift(); }
-    p.ox = p.x; p.oy = p.y; p.x = nx; p.y = ny; p.m = 0; p.moving = true; p.steps++;
-    SFX.step();
-    puff(p.ox * T + 8, p.oy * T + 14, 2, { c: DUST, sp: 20, up: 12, g: 40, life: 350 });
-  } else if (S.bumpReady) { S.bumpReady = false; interactAt(nx, ny); }
-}
-function onArrive() {
-  const p = S.p, t = grid[p.y][p.x];
-  if (t === "X" && !S.dug) { if (S.inv.shovel) startDig(); else say([ti("Cát chỗ này xốp lạ, lại có dấu X... Giá mà có cái xẻng!")]); }
-  if (t === "E" && S.inv.map > 0) complete();
-}
-const clouds = [{ x: 40, y: 40, s: 1, v: 5 }, { x: 220, y: 130, s: 1.3, v: 4 }, { x: 330, y: 80, s: .9, v: 6 }];
-const gull = { x: -20, y: 20, on: false, wait: 3000 };
-function update(dt) {
-  const p = S.p, frozen = !started || D || S.lock;
-  if (D) {
-    const L = D.lines[D.i];
-    if (D.n < L.t.length) {
-      D.acc += dt;
-      while (D.acc > 26 && D.n < L.t.length) { D.acc -= 26; D.n++; if (D.n % 3 === 0 && L.t[D.n - 1] !== " ") SFX.blip(L.who); }
-      txEl.textContent = L.t.slice(0, D.n);
+  ],
+  setup() {
+    const L = this; L.palms = []; L.pos = {};
+    L.map.forEach((r, y) => [...r].forEach((ch, x) => {
+      if (ch === "T") L.palms.push({ x, y, s: hash(x, y, 5) });
+      if ("FCXSEB".includes(ch)) L.pos[ch] = { x, y };
+    }));
+    L.clouds = [{ x: 40, y: 40, s: 1, v: 5 }, { x: 220, y: 130, s: 1.3, v: 4 }, { x: 330, y: 80, s: .9, v: 6 }];
+    L.gull = { x: -20, y: 20, on: false, wait: 3000 };
+  },
+  walk(t) { return t === "E" ? S.inv.map >= 1 : true; },
+  buildBG() {
+    C = bgx; const map = this.map;
+    paintPixels(bgx, (x, y) => {
+      const r = hash(x, y, 1), ty = y >> 4;
+      const grassTop = 177 + Math.round(1.4 * Math.sin(x * 0.45) + hash(x, 0, 7) * 2);
+      const onPath = Math.abs(x - 200) < 6 + hash(0, y, 9) * 2 && y > 183;
+      if (ty <= 2) return "#1d6b93";
+      if (onPath) return y > 198 ? (r < .3 ? "#7d6040" : "#97764a") : (r < .15 ? "#b48a52" : "#c9a066");
+      if (y >= 192) return "#1c4f2a";
+      if (y >= grassTop) return r < .015 ? (r < .007 ? "#fff27a" : "#ff9fbf") : r < .1 ? "#58a33c" : r < .16 ? "#8ed35f" : "#6dbb4b";
+      if (ty === 3) return r < .08 ? "#c9a265" : r < .12 ? "#e0bd84" : "#d6b073";
+      return Math.sin(x * 0.28 + y * 0.9 + Math.sin(x * 0.05) * 3) > 0.93 ? "#e6c68c" : r < .06 ? "#e2bf82" : r < .1 ? "#f8e4b6" : "#efd29b";
+    });
+    for (let ty = 4; ty <= 10; ty++) for (let tx = 0; tx < MW; tx++) {
+      if (map[ty][tx] !== ".") continue;
+      const h = hash(tx, ty, 3), px = tx * T + 3 + hash(tx, ty, 4) * 9, py = ty * T + 4 + hash(tx, ty, 6) * 9;
+      if (h < .1) { R(px, py, 3, 2, "#f4b6c2"); R(px + 1, py - 1, 1, 1, "#fff1f4"); R(px, py + 2, 3, 1, "#d99aa8"); }
+      else if (h < .15) { const o = "#e8833a"; R(px + 2, py, 1, 5, o); R(px, py + 2, 5, 1, o); R(px + 1, py + 1, 3, 3, o); R(px + 2, py + 2, 1, 1, "#ffb56b"); }
+    }
+    for (let i = 0; i < 46; i++) {
+      const cx = i * 7.2 + hash(i, 1, 2) * 4, cy = 196 + hash(i, 2, 2) * 3, r = 5 + Math.round(hash(i, 3, 2) * 2);
+      if (Math.abs(cx - 200) < 12) continue;
+      ell(cx, cy + 2, r + 1, r, "#163f22"); ell(cx, cy, r, r - 1, "#24603a"); ell(cx - 1, cy - 2, r - 2, r - 3, "#357d45");
+      R(cx - 2, cy - 3, 2, 1, "#5aa85a");
+    }
+    for (let ty = 0; ty < MH; ty++) for (let tx = 0; tx < MW; tx++) if (map[ty][tx] === "R") drawRock(tx, ty, "#c9a56e");
+    C = ctx;
+  },
+  buildLight(g) {
+    const gr = g.createRadialGradient(VW * .85, -30, 10, VW * .85, -30, VW * .95);
+    gr.addColorStop(0, "rgba(255,214,150,.18)"); gr.addColorStop(1, "rgba(255,214,150,0)");
+    g.fillStyle = gr; g.fillRect(0, 0, VW, VH);
+  },
+  update(dt) {
+    const L = this;
+    for (const c of L.clouds) { c.x += c.v * dt / 1000; if (c.x > VW + 70) { c.x = -70; c.y = 20 + Math.random() * 160; } }
+    const g = L.gull;
+    if (!g.on) { g.wait -= dt; if (g.wait <= 0) { g.on = true; g.x = -10; g.y = 8 + Math.random() * 28; } }
+    else { g.x += 34 * dt / 1000; g.y += Math.sin(g.x * .05) * .08; if (g.x > VW + 10) { g.on = false; g.wait = 7000 + Math.random() * 9000; } }
+    S.glint -= dt;
+    if (S.glint <= 0) {
+      S.glint = 900;
+      const tgt = S.inv.shovel && !S.f.dug ? L.pos.X : S.inv.key && !S.f.chest ? L.pos.C : null;
+      if (tgt) puff(tgt.x * T + 3 + Math.random() * 10, tgt.y * T + 4 + Math.random() * 8, 1, { c: ["#fff4c8"], glow: true, sp: 4, up: 8, g: 0, life: 900 });
+    }
+    if (S.f.dig > 0) {
+      const p = S.p; S.f.dig -= dt;
+      if (Math.random() < .5) puff(p.x * T + 8, p.y * T + 12, 2, { c: DUST, sp: 70, up: 60, g: 160, life: 600, s: 2 });
+      if (S.f.dig <= 0) {
+        S.f.dig = 0; S.f.dug = true; S.lock = false;
+        give("key", "Tí đào được một chiếc CHÌA KHÓA gỉ sét!", () => say([ti("Chìa khóa này mở cái gì nhỉ? Hỏi ông lão xem sao.")]));
+      }
+    }
+  },
+  interact(x, y, t) {
+    if (t === "F") this.talkOld();
+    else if (t === "C") this.openChest();
+    else if (t === "S") say([{ n: "Tấm biển", who: "sign", t: "↓ RỪNG RẬM ↓  Ai không có bản đồ thì đừng vào, kẻo lạc mãi mãi!" }]);
+    else if (t === "B") say([ti("Chiếc thuyền nhỏ của mình. Chưa tìm thấy kho báu thì chưa về đâu!")]);
+    else if (t === "H") say([ti("Túp lều của ông lão. Trong đó thơm mùi cá nướng quá...")]);
+    else if (t === "E") say([ti("Lối này dẫn vào Rừng Rậm... Phải tìm được mảnh bản đồ ở bãi biển trước đã.")]);
+    else if (t === "X" && !S.f.dug) say([ti(S.inv.shovel ? "Dấu X đây rồi! Đứng lên đó để đào." : "Một dấu X vẽ trên cát... Giá mà có cái xẻng!")]);
+  },
+  arrive(t) {
+    if (t === "X" && !S.f.dug) {
+      if (S.inv.shovel) { S.lock = true; S.f.dig = 900; SFX.dig(); }
+      else say([ti("Cát chỗ này xốp lạ, lại có dấu X... Giá mà có cái xẻng!")]);
+    }
+    if (t === "E" && S.inv.map >= 1) complete();
+  },
+  talkOld() {
+    if (!S.inv.shovel) say([
+      old("Ồ, một cậu bé! Cháu đến đảo Rùa bằng chiếc thuyền nhỏ kia à?"),
+      ti("Dạ! Cháu nhặt được mảnh bản đồ trong một cái chai. Nó dẫn tới kho báu của thuyền trưởng Râu Xám!"),
+      old("Hà hà! Ta nghe chuyện ấy từ hồi còn bé tí như cháu."),
+      old("Người xưa kể rằng Râu Xám chôn một chiếc chìa khóa dưới cát, chỗ có dấu X sau dãy đá bên phải."),
+      old("Cầm lấy cái xẻng này. Mà cẩn thận lũ cua nhé, chúng kẹp đau lắm đấy!")
+    ], () => give("shovel", "Nhận được XẺNG! Hãy tìm dấu X sau dãy đá."));
+    else if (!S.inv.key && !S.f.chest) say([old("Dấu X nằm sau dãy đá bên phải. Lối vào ở phía dưới, coi chừng con cua gác cửa!")]);
+    else if (!S.f.chest) say([old("Chìa khóa gỉ kia à? Ta từng thấy một cái rương cũ gần mấy cây dừa phía nam.")]);
+    else say([old("Mảnh bản đồ đầu tiên! Lối vào Rừng Rậm ở phía nam, cạnh tấm biển. Đi cẩn thận nhé cháu!")]);
+  },
+  openChest() {
+    if (S.f.chest) return say([ti("Rương trống rỗng rồi.")]);
+    if (!S.inv.key) return say([ti("Một cái rương cũ, khóa chặt. Phải có chìa khóa mới mở được.")]);
+    S.f.chest = true; S.inv.key = false; S.lock = true; SFX.chest();
+    const c = this.pos.C;
+    puff(c.x * T + 8, c.y * T + 6, 40, { c: GOLD, glow: true, sp: 70, up: 60, up0: 10, g: 15, life: 1400 });
+    setTimeout(() => {
+      S.lock = false;
+      give("map", "MẢNH BẢN ĐỒ thứ nhất! (1/3)", () => say([ti("Có vẽ một khu rừng và một cái hang... Phải vào Rừng Rậm thôi!")]));
+    }, 900);
+  },
+  under(t) {
+    const L = this;
+    drawSea(t); ctx.drawImage(wc, 0, 0);
+    const x = L.pos.X.x * T, y = L.pos.X.y * T;
+    if (!S.f.dug) { for (let i = 0; i < 9; i++) { R(x + 3 + i, y + 3 + i, 2, 2, "#b33a2a"); R(x + 12 - i, y + 3 + i, 2, 2, "#b33a2a"); } }
+    else { ell(x + 8, y + 9, 6, 4, "#b9935a"); ell(x + 8, y + 9, 4, 2, "#6b5232"); ell(x + 13, y + 12, 3, 2, "#e2c088"); }
+    if (S.inv.map >= 1 && !S.done) arrow(L.pos.E.x * T + 8, L.pos.E.y * T - 10, t);
+  },
+  ents(t, add) {
+    const L = this;
+    L.palms.forEach(pl => add(pl.y * T + T, () => drawPalm(pl.x * T + 8, pl.y * T + T - 1, pl.s, t)));
+    add(7 * T, drawHut); add(L.pos.B.y * T + T, () => this.drawBoat(t)); add(L.pos.F.y * T + T, () => this.drawOld(t));
+    add(L.pos.S.y * T + T, () => drawSign(L.pos.S.x * T, L.pos.S.y * T)); add(L.pos.C.y * T + T - .5, () => this.drawChest(t));
+  },
+  over(t) {
+    C.globalAlpha = .07;
+    for (const c of this.clouds) { ell(c.x, c.y, 34 * c.s, 9 * c.s, "#0a1a2a"); ell(c.x + 18 * c.s, c.y - 6 * c.s, 22 * c.s, 8 * c.s, "#0a1a2a"); }
+    C.globalAlpha = 1;
+    const g = this.gull;
+    if (g.on) {
+      const x = g.x, y = g.y, up = ((t * 6) | 0) % 2, w = "#f4f6f8", k = "#3a3f46";
+      C.globalAlpha = .15; R(x - 3, y + 30, 7, 1, "#000"); C.globalAlpha = 1;
+      R(x - 1, y + 1, 3, 1, w); R(x + 2, y + 1, 1, 1, "#f2b14e");
+      if (up) { R(x - 2, y, 1, 1, w); R(x - 3, y - 1, 1, 1, k); R(x + 2, y, 1, 1, w); R(x + 3, y - 1, 1, 1, k); }
+      else { R(x - 2, y + 1, 1, 1, w); R(x - 3, y + 2, 1, 1, k); R(x + 3, y + 1, 1, 1, w); R(x + 4, y + 2, 1, 1, k); }
+    }
+  },
+  drawBoat(t) {
+    const x = this.pos.B.x * T, y = this.pos.B.y * T + Math.round(Math.sin(t * 1.6));
+    R(x - 2, y + 13, 3, 1, "#e8fbff"); R(x + 15, y + 13, 3, 1, "#e8fbff");
+    R(x, y + 7, 16, 1, "#c08a50"); R(x + 1, y + 8, 14, 3, "#7a4a24"); R(x + 2, y + 11, 12, 2, "#5d361a");
+    R(x + 2, y + 8, 12, 1, "#4a2a14"); R(x + 7, y + 6, 2, 2, "#c08a50");
+    line(x + 3, y + 3, x + 12, y + 12, "#b98a55"); R(x + 11, y + 11, 3, 2, "#9a6c3c");
+  },
+  drawOld(t) {
+    const x = this.pos.F.x * T, y = this.pos.F.y * T, b = Math.sin(t * 2) > .6 ? 1 : 0;
+    shadow(x + 8, y + 15, 5, 2, .2);
+    const bob = Math.round(Math.sin(t * 2.2) * 1.2);
+    line(x + 2, y + 9, x - 9, y - 13, "#6b4526");
+    C.globalAlpha = .55; line(x - 9, y - 13, x - 12, y - 20 + bob, "#eef6f6"); C.globalAlpha = 1;
+    R(x - 13, y - 21 + bob, 2, 1, "#ffffff"); R(x - 13, y - 20 + bob, 2, 2, "#e2513a");
+    spr(SPR.old, x + 2, y - 2 + b);
+    if (!S.inv.shovel && started) bang(x + 8, y - 14, t);
+  },
+  drawChest(t) {
+    const x = this.pos.C.x * T, y = this.pos.C.y * T + 2;
+    shadow(x + 8, y + 13, 7, 2, .2);
+    R(x + 1, y + 5, 14, 8, "#5a3416"); R(x + 2, y + 6, 12, 6, "#8b5a2b"); R(x + 2, y + 11, 12, 1, "#6e4220");
+    R(x + 4, y + 5, 1, 8, "#f2c14e"); R(x + 11, y + 5, 1, 8, "#f2c14e");
+    if (!S.f.chest) {
+      R(x + 1, y + 1, 14, 5, "#5a3416"); R(x + 2, y + 1, 12, 4, "#a86b34"); R(x + 2, y + 1, 12, 1, "#c58448");
+      R(x + 4, y + 1, 1, 5, "#f2c14e"); R(x + 11, y + 1, 1, 5, "#f2c14e"); R(x + 7, y + 4, 2, 3, "#f2c14e"); R(x + 7, y + 5, 2, 1, "#5a3416");
+    } else {
+      R(x + 1, y - 3, 14, 4, "#5a3416"); R(x + 2, y - 2, 12, 3, "#7a4a22"); R(x + 2, y + 5, 12, 2, "#2a1608");
+      glow(x + 8, y + 4, 7, 4, "#ffcf6a", .25 + (.5 + .5 * Math.sin(t * 3)) * .2);
     }
   }
-  if (p.moving) { p.m += dt / 150; if (p.m >= 1) { p.m = 1; p.moving = false; onArrive(); } }
-  if (!frozen && !p.moving && (held.length || S.queued)) { tryMove(held.length ? held[held.length - 1] : S.queued); S.queued = null; }
-  else if (frozen) S.queued = null;
+};
 
-  if (S.dig > 0) {
-    S.dig -= dt;
-    if (Math.random() < .5) puff(p.x * T + 8, p.y * T + 12, 2, { c: DUST, sp: 70, up: 60, g: 160, life: 600, s: 2 });
-    if (S.dig <= 0) {
-      S.dig = 0; S.dug = true; S.lock = false;
-      give("key", "Tí đào được một chiếc CHÌA KHÓA gỉ sét!", () => say([ti("Chìa khóa này mở cái gì nhỉ? Hỏi ông lão xem sao.")]));
+// =====================================================================
+// MÀN 2: RỪNG RẬM
+// =====================================================================
+// # cây rậm  . nền rừng  , đường đất  ~ suối  O đá đẩy được  N chuối  M khỉ  Y cây cổ thụ
+// R vách đá  E cửa hang  ^ đường về bãi biển  P Tí  s rắn
+const FOREST = {
+  id: "forest", name: "Màn 2 · Rừng Rậm", title: "RỪNG RẬM", label: "Rừng Rậm", next: null,
+  hurtText: "Ối! Bị rắn đớp vào chân... Làm lại màn này nào!",
+  doneText: "Có đuốc và 2/3 mảnh bản đồ trong tay, Tí bước vào hang tối... Hang Tối và Đỉnh Mai Rùa sẽ có trong bản đầy đủ.",
+  vign: .38,
+  music: { bass: [110, 87.31, 98, 82.41], root: 220, scale: [0, 3, 5, 7, 10, 12, 15, 17, 19], step: .36, decay: .8, wave: "sine" },
+  map: [
+    "############^###############",
+    "#.....#....#P#.....~......##",
+    "#.###.#.##.#.#.....~..###..#",
+    "#.#N#...#..#.#..M..~..#N#..#",
+    "#.#.#####.##.....O.~..#.#..#",
+    "#.#.....s.....#....~.......#",
+    "#.###.#####.#.#.Y..~..###..#",
+    "#.....#...#.#......~.......#",
+    "###.###.#.#.##.....~~~~~~###",
+    "#...#...#...##..Y..........#",
+    "#.###.######.#.....###.###.#",
+    "#.....#......#.....#.....#.#",
+    "######.########.####.###.#.#",
+    "#........s.................#",
+    "#.##.###.###.###.#####.###.R",
+    "#.##..N...........s...#...ER",
+    "#.##################......RR",
+    "############################"
+  ],
+  solid: "^~MYR",
+  base: () => ".",
+  intro: [
+    ti("Rừng Rậm đây rồi... Tối và mát quá, nghe cả tiếng chim hót."),
+    ti("Bản đồ có vẽ một cái hang ở góc đông nam khu rừng. Nhưng mảnh bản đồ thứ hai ở đâu nhỉ?"),
+    { n: "Mẹo", who: "item", icon: "map", t: "Đi vào tảng đá để đẩy nó. Coi chừng rắn! Nếu đá bị kẹt, bấm ↻ để chơi lại màn." }
+  ],
+  setup() {
+    const L = this; L.trees = []; L.pos = {}; L.water = [];
+    const isW = (x, y) => L.map[y] && L.map[y][x] === "~";
+    L.map.forEach((r, y) => [...r].forEach((ch, x) => {
+      if (ch === "Y") L.trees.push({ x, y, s: hash(x, y, 11) });
+      if ("ME".includes(ch)) L.pos[ch] = { x, y };
+      if (ch === "~") L.water.push({ x, y, v: isW(x, y - 1) || isW(x, y + 1) });
+    }));
+    L.isW = isW;
+    L.flies = Array.from({ length: 14 }, (_, i) => ({ x: hash(i, 1, 50) * VW, y: hash(i, 2, 50) * VH, ph: hash(i, 3, 50) * 6 }));
+  },
+  walk(t) { return t === "E" ? S.inv.map >= 2 && S.inv.torch : true; },
+  buildBG() {
+    C = bgx; const map = this.map;
+    paintPixels(bgx, (x, y) => {
+      const tx = x >> 4, ty = y >> 4, ch = map[ty][tx], r = hash(x, y, 1);
+      if (ch === "#") return "#14301a";
+      if (ch === "R") return "#2a3a2a";
+      if (ch === "~") return "#1c4a50";
+      const lit = Math.sin(x * 0.09 + Math.sin(y * 0.05) * 2) * Math.sin(y * 0.11 + x * 0.03);
+      if (ch === "," || ch === "^") return r < .12 ? "#76593a" : r < .18 ? "#9e7c4f" : lit > .55 ? "#9a7a50" : "#8a6a42";
+      if (lit > .62) return r < .08 ? "#5a8a42" : "#6a9a4c";
+      return r < .05 ? "#2f5a2a" : r < .11 ? "#5a8240" : r < .14 ? "#6b5a2e" : "#46733a";
+    });
+    // trang trí: dương xỉ, nấm, hoa, sỏi
+    for (let ty = 0; ty < MH; ty++) for (let tx = 0; tx < MW; tx++) {
+      if (map[ty][tx] !== ".") continue;
+      const h = hash(tx, ty, 13), px = tx * T + 3 + hash(tx, ty, 14) * 9, py = ty * T + 5 + hash(tx, ty, 15) * 8;
+      if (h < .1) { for (let i = 0; i < 4; i++) { R(px + i, py - i, 1, 1, "#5fae4a"); R(px + 6 - i, py - i, 1, 1, "#4a9a40"); } R(px + 3, py - 4, 1, 5, "#3f8a3a"); }
+      else if (h < .15) { R(px + 1, py + 1, 1, 3, "#efe6d2"); R(px, py - 1, 3, 2, "#d8433a"); R(px + 1, py - 1, 1, 1, "#fff"); }
+      else if (h < .2) { R(px, py, 1, 1, "#8ec5ff"); R(px + 3, py + 2, 1, 1, "#ffffff"); R(px + 5, py, 1, 1, "#f7d36b"); }
+      else if (h < .24) { R(px, py, 3, 2, "#7d8088"); R(px, py, 2, 1, "#a4a7ae"); }
+      if (ty > 0 && map[ty - 1][tx] === "#") { C.globalAlpha = .35; R(tx * T, ty * T, 16, 4, "#0a1e0e"); C.globalAlpha = 1; }
     }
-  }
-  if (!frozen) for (const c of S.crabs) {
-    if (c.moving) { c.m += dt / 260; if (c.m >= 1) { c.m = 1; c.moving = false; } continue; }
-    c.timer -= dt; if (c.timer > 0) continue;
-    c.timer = 330 + Math.random() * 160;
-    if (Math.random() < .15) { c.timer += 400; continue; }
-    if (crabOK(c.x + c.d, c.y)) { c.ox = c.x; c.oy = c.y; c.x += c.d; c.m = 0; c.moving = true; } else c.d *= -1;
-  }
-  if (S.invT > 0) S.invT -= dt;
-  if (S.shake > 0) S.shake -= dt;
-  if (started && !frozen && S.invT <= 0 && S.hearts > 0) {
-    const px = p.ox + (p.x - p.ox) * p.m, py = p.oy + (p.y - p.oy) * p.m;
-    for (const c of S.crabs) {
-      const cx = c.ox + (c.x - c.ox) * c.m, cy = c.oy + (c.y - c.oy) * c.m;
-      if (Math.abs(cx - px) < .6 && Math.abs(cy - py) < .6) { hurt(); break; }
+    // vách đá & cửa hang
+    for (let ty = 0; ty < MH; ty++) for (let tx = 0; tx < MW; tx++) if (map[ty][tx] === "R") drawRock(tx, ty, "#2a4426", true);
+    const e = { x: 26, y: 15 }, ex = e.x * T + 8, ey = e.y * T + 8;
+    ell(ex, ey + 1, 9, 9, "#3f4046"); ell(ex, ey, 8, 8, "#6c6f77"); ell(ex - 2, ey - 3, 5, 4, "#8d9098");
+    ell(ex, ey + 3, 5, 6, "#0b0b0d"); R(ex - 5, ey + 7, 11, 2, "#0b0b0d"); R(ex + 3, ey - 6, 3, 1, "#5b8a3c");
+    // tán cây rậm
+    for (let ty = 0; ty < MH; ty++) for (let tx = 0; tx < MW; tx++) {
+      if (map[ty][tx] !== "#") continue;
+      const cx = tx * T + 8, cy = ty * T + 8;
+      ell(cx, cy + 2, 9, 8, "#122a16");
+      for (let k = 0; k < 3; k++) {
+        const ox = (hash(tx, ty, 20 + k) - .5) * 8, oy = (hash(tx, ty, 30 + k) - .5) * 7, r = 5 + Math.round(hash(tx, ty, 40 + k) * 3);
+        ell(cx + ox, cy + oy, r, r - 1, "#1d4524"); ell(cx + ox - 1, cy + oy - 1, r - 2, r - 3, "#285a2d"); ell(cx + ox - 2, cy + oy - 2, r - 4, r - 4, "#357038");
+        R(cx + ox - 2, cy + oy - 3, 1, 1, "#56a04f");
+      }
     }
+    C = ctx;
+  },
+  buildLight(g) {
+    g.fillStyle = "rgba(6,24,14,.16)"; g.fillRect(0, 0, VW, VH);
+    for (let i = 0; i < 9; i++) {
+      const x0 = hash(i, 0, 40) * (VW + 120) - 120, w = 14 + hash(i, 1, 40) * 26;
+      const gr = g.createLinearGradient(0, 0, 0, VH);
+      gr.addColorStop(0, "rgba(255,240,170,.11)"); gr.addColorStop(.7, "rgba(255,240,170,.04)"); gr.addColorStop(1, "rgba(255,240,170,0)");
+      g.fillStyle = gr; g.beginPath(); g.moveTo(x0, 0); g.lineTo(x0 + w, 0); g.lineTo(x0 + w + VH * .45, VH); g.lineTo(x0 + VH * .45, VH); g.fill();
+    }
+  },
+  update(dt, t) {
+    // lá rơi trong khung nhìn
+    if (Math.random() < dt / 260) {
+      const x = VIEW.cx + Math.random() * VIEW.w, y = VIEW.cy + Math.random() * VIEW.h * .5;
+      puff(x, y, 1, { c: ["#8fb54a", "#c9a03a", "#6f9a3a", "#b5c95a"], sp: 6, up: 0, g: 4, life: 4500, s: 2, sway: true });
+    }
+    for (const f of this.flies) { f.x += Math.sin(t * .6 + f.ph) * .12; f.y += Math.cos(t * .5 + f.ph * 1.3) * .1; }
+    S.glint -= dt;
+    if (S.glint <= 0) {
+      S.glint = 1100;
+      for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) if (grid[y][x] === "N" && Math.random() < .5)
+        puff(x * T + 4 + Math.random() * 8, y * T + 4 + Math.random() * 6, 1, { c: ["#fff4c8"], glow: true, sp: 4, up: 8, g: 0, life: 900 });
+    }
+  },
+  interact(x, y, t) {
+    if (t === "M") this.talkMonkey();
+    else if (t === "^") say([ti("Đường về bãi biển. Kho báu ở phía trước cơ mà!")]);
+    else if (t === "E") say([ti(S.inv.torch ? "Cửa hang đây rồi!" : "Một cái hang tối om... Không có đuốc thì chẳng dám bước vào đâu.")]);
+    else if (t === "Y") say([ti("Cây cổ thụ to quá, chắc phải mấy trăm tuổi rồi.")]);
+    else if (t === "~") say([ti("Suối chảy xiết quá, không lội qua được. Giá mà có gì để bước lên...")]);
+  },
+  arrive(t, x, y) {
+    if (t === "N") {
+      grid[y][x] = "."; S.inv.banana++; SFX.small();
+      puff(x * T + 8, y * T + 6, 12, { c: ["#ffd84a", "#fff4c8"], glow: true, sp: 40, up: 30, g: 10, life: 700 });
+      toast("🍌 Được chuối: " + S.inv.banana + "/3");
+      if (S.inv.banana === 1 && !S.f.met) setTimeout(() => !D && say([ti("Một nải chuối chín! Cứ cầm theo, biết đâu có ích.")]), 300);
+    }
+    if (t === "E" && S.inv.torch) complete();
+  },
+  talkMonkey() {
+    const n = S.inv.banana;
+    if (S.f.fed) return say([monkey("Ục ục! (Chú khỉ vừa nhai chuối vừa chỉ tay về phía cái hang.)")]);
+    if (!S.f.met) {
+      S.f.met = true; SFX.monkey();
+      say([
+        monkey("Ục ục! Ẹc ẹc!"),
+        ti("Ơ! Mảnh giấy chú khỉ đang ôm... chính là mảnh bản đồ thứ hai!"),
+        ti("Khỉ ơi, trả cho tớ được không?"),
+        monkey("Ẹc! (Chú khỉ xoa bụng, giơ ba ngón tay rồi chỉ vào rừng.)"),
+        ti(n >= 3 ? "À, cậu đói hả? May quá, tớ có đủ 3 quả chuối đây!" : "À, cậu đói hả? Được, tớ sẽ đi tìm 3 quả chuối đổi cho cậu!")
+      ], () => n >= 3 && this.trade());
+      return;
+    }
+    if (n < 3) {
+      SFX.monkey();
+      const lines = [monkey("Ẹc ẹc! (Chú khỉ giơ " + (3 - n) + " ngón tay: còn thiếu " + (3 - n) + " quả chuối.)")];
+      if (!S.f.bridge && grid[3][23] === "N") lines.push(ti("Có một nải chuối bên kia suối... Hay là đẩy tảng đá xuống suối làm chỗ bước qua?"));
+      return say(lines);
+    }
+    this.trade();
+  },
+  trade() {
+    SFX.monkey();
+    say([
+      ti("Chuối đây! Đủ 3 quả rồi nhé!"),
+      monkey("Ục ục ục!! (Chú khỉ sung sướng ôm lấy chuối, ném mảnh bản đồ sang cho Tí.)")
+    ], () => {
+      S.inv.banana = 0; S.f.fed = true;
+      give("map", "MẢNH BẢN ĐỒ thứ hai! (2/3)", () => say([
+        monkey("Ẹc! (Chú khỉ lôi từ hốc cây ra một cây đuốc cũ, chỉ về phía cái hang.)")
+      ], () => give("torch", "Nhận được ĐUỐC! Vào hang tối sẽ cần đến nó.", () => say([
+        ti("Cảm ơn khỉ nhé! Cái hang ở góc đông nam khu rừng. Đi thôi!")
+      ]))));
+    });
+  },
+  under(t) {
+    drawStream(this, t); ctx.drawImage(wc, 0, 0);
+    for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+      const ch = grid[y][x];
+      if (ch === "o") { const cx = x * T + 8, cy = y * T + 9; ell(cx, cy + 1, 7, 5, "#2c4a48"); ell(cx, cy, 6, 4, "#7d8088"); ell(cx - 1, cy - 1, 4, 2, "#a4a7ae"); R(cx + 1, cy - 2, 2, 1, "#5b8a3c"); }
+      if (ch === "N") { const b = Math.round(Math.sin(t * 3 + x) * 1.2); shadow(x * T + 8, y * T + 13, 4, 1, .25); spr(IC.banana, x * T + 4, y * T + 3 + b); }
+    }
+    if (S.inv.map >= 2 && S.inv.torch && !S.done) arrow(this.pos.E.x * T + 8, this.pos.E.y * T - 10, t);
+  },
+  ents(t, add) {
+    this.trees.forEach(tr => add(tr.y * T + T, () => drawBigTree(tr.x * T + 8, tr.y * T + T, tr.s, t)));
+    add(this.pos.M.y * T + T, () => this.drawMonkey(t));
+    S.rocks.forEach(r => { const [x, y] = lerpPos(r); add(y + T - .3, () => drawBoulder(x, y)); });
+  },
+  over(t) {
+    C.globalCompositeOperation = "lighter";
+    for (const f of this.flies) {
+      const a = .5 + .5 * Math.sin(t * 2.3 + f.ph * 3);
+      C.globalAlpha = a * .22; ell(f.x, f.y, 3, 3, "#d8ff7a"); C.globalAlpha = a; R(f.x, f.y, 1, 1, "#f4ffc0");
+    }
+    C.globalAlpha = 1; C.globalCompositeOperation = "source-over";
+  },
+  drawMonkey(t) {
+    const x = this.pos.M.x * T, y = this.pos.M.y * T;
+    shadow(x + 8, y + 14, 7, 2, .3);
+    ell(x + 8, y + 12, 6, 3, "#5a3a22"); ell(x + 8, y + 10, 6, 2, "#a87a4a"); ell(x + 8, y + 10, 3, 1, "#8a5e36");
+    const fed = S.f.fed, bob = Math.round(Math.sin(t * (fed ? 9 : 3)) * (fed ? 1 : .8));
+    for (let i = 0; i < 9; i++) R(x + 13 + Math.sin(t * 2 + i * .5) * 1.5 + i * .2, y + 6 - i, 1, 1, "#5a3418");
+    spr(SPR.monkey, x + 2, y - 5 + bob);
+    if (!fed) spr(IC.map, x + 4, y + 3 + bob);
+    else spr(IC.banana, x + 1, y + 1 + bob);
+    if (started && (!S.f.met || (S.inv.banana >= 3 && !fed))) bang(x + 8, y - 17, t);
   }
-  for (let i = P.length - 1; i >= 0; i--) {
-    const q = P[i]; q.t += dt; if (q.t > q.life) { P.splice(i, 1); continue; }
-    q.vy += q.g * dt / 1000; q.x += q.vx * dt / 1000; q.y += q.vy * dt / 1000;
-  }
-  for (const f of S.prints) f.t += dt;
-  S.glint -= dt;
-  if (S.glint <= 0) {
-    S.glint = 900;
-    const tgt = S.inv.shovel && !S.dug ? POS.X : S.inv.key && !S.chestOpen ? POS.C : null;
-    if (tgt) puff(tgt.x * T + 3 + Math.random() * 10, tgt.y * T + 4 + Math.random() * 8, 1, { c: ["#fff4c8"], glow: true, sp: 4, up: 8, g: 0, life: 900 });
-  }
-  for (const c of clouds) { c.x += c.v * dt / 1000; if (c.x > VW + 70) { c.x = -70; c.y = 20 + Math.random() * 160; } }
-  if (!gull.on) { gull.wait -= dt; if (gull.wait <= 0) { gull.on = true; gull.x = -10; gull.y = 8 + Math.random() * 28; } }
-  else { gull.x += 34 * dt / 1000; gull.y += Math.sin(gull.x * .05) * .08; if (gull.x > VW + 10) { gull.on = false; gull.wait = 7000 + Math.random() * 9000; } }
+};
+const LV = { beach: BEACH, forest: FOREST };
+
+// ================= Vẽ dùng chung =================
+function glow(x, y, rx, ry, c, a) { C.globalCompositeOperation = "lighter"; C.globalAlpha = a; ell(x, y, rx, ry, c); C.globalAlpha = 1; C.globalCompositeOperation = "source-over"; }
+function bang(x, y, t) { const my = y + Math.round(Math.sin(t * 5) * 2); R(x - 2, my - 1, 4, 9, "#2b1d14"); R(x - 1, my, 2, 5, "#ffd54a"); R(x - 1, my + 6, 2, 1, "#ffd54a"); }
+function arrow(ax, ay, t) {
+  ay += Math.round(Math.sin(t * 5) * 2);
+  R(ax - 4, ay - 1, 8, 7, "#2b1d14"); R(ax - 1, ay, 2, 3, "#ffd54a"); R(ax - 3, ay + 2, 6, 1, "#ffd54a"); R(ax - 2, ay + 3, 4, 1, "#ffd54a"); R(ax - 1, ay + 4, 2, 1, "#ffd54a");
 }
-
-// ================= Vẽ =================
+function drawRock(tx, ty, sh, mossy) {
+  const cx = tx * T + 8, cy = ty * T + 9, rx = 7 + Math.round(hash(tx, ty, 8)), ry = 6 + Math.round(hash(tx, ty, 9));
+  ell(cx + 1, cy + 4, rx, 3, sh);
+  ell(cx, cy, rx + 1, ry + 1, "#3f4046"); ell(cx, cy, rx, ry, "#8d9098");
+  ell(cx, cy + 3, rx - 1, ry - 3, "#6c6f77"); ell(cx - 2, cy - 2, rx - 3, ry - 3, "#a9acb4"); R(cx - 4, cy - 4, 3, 1, "#d3d6dc");
+  if (mossy || hash(tx, ty, 10) < .5) { R(cx + 1, cy - 5, 3, 1, "#6f9e4a"); R(cx + 2, cy - 4, 2, 1, "#5b8a3c"); }
+}
+function drawBoulder(x, y) {
+  const cx = x + 8, cy = y + 8;
+  shadow(cx + 1, cy + 6, 7, 2, .3);
+  ell(cx, cy, 7, 7, "#34363b"); ell(cx, cy, 6, 6, "#858891"); ell(cx, cy + 2, 5, 3, "#676a72"); ell(cx - 2, cy - 2, 3, 3, "#a9acb4");
+  R(cx - 3, cy - 4, 2, 1, "#d3d6dc"); R(cx + 1, cy - 6, 4, 1, "#5b8a3c"); R(cx + 2, cy - 5, 3, 1, "#6f9e4a");
+}
 function drawPalm(px, py, s, t) {
-  C.globalAlpha = .16; ell(px + 6, py - 1, 10, 3, "#1a1208"); C.globalAlpha = 1;
+  shadow(px + 6, py - 1, 10, 3, .16);
   const lean = (s > .5 ? 1 : -1) * (4 + s * 4), sw = Math.sin(t * .9 + s * 7);
   let x = px, y = py;
   for (let i = 0; i < 15; i++) {
@@ -615,6 +851,15 @@ function drawPalm(px, py, s, t) {
   }
   ell(tx - 1, ty + 2, 1, 1, "#5a3a1a"); ell(tx + 2, ty + 3, 1, 1, "#6b4520");
 }
+function drawBigTree(cx, by, s, t) {
+  shadow(cx + 4, by - 2, 14, 4, .25);
+  R(cx - 3, by - 16, 6, 15, "#5a3a22"); R(cx - 3, by - 16, 2, 15, "#6e4a2c"); R(cx + 2, by - 16, 1, 15, "#432a18");
+  R(cx - 5, by - 3, 2, 2, "#5a3a22"); R(cx + 3, by - 3, 2, 2, "#5a3a22"); R(cx - 1, by - 10, 2, 2, "#3a2414");
+  const sw = Math.round(Math.sin(t * .8 + s * 6)), cy = by - 27;
+  ell(cx + sw, cy + 4, 15, 10, "#163a1c"); ell(cx - 6 + sw, cy + 1, 9, 7, "#21502a"); ell(cx + 6 + sw, cy, 9, 7, "#21502a");
+  ell(cx + sw, cy - 4, 11, 7, "#2b6232"); ell(cx - 4 + sw, cy - 6, 6, 4, "#3a7a3c"); ell(cx + 5 + sw, cy - 3, 5, 3, "#3a7a3c");
+  R(cx - 5 + sw, cy - 8, 2, 1, "#5aa85a"); R(cx + 4 + sw, cy - 5, 2, 1, "#5aa85a"); R(cx - 9 + sw, cy + 2, 1, 1, "#5aa85a");
+}
 function drawHut() {
   const y0 = 80;
   R(2, y0 + 8, 28, 24, "#a8743f");
@@ -627,78 +872,236 @@ function drawHut() {
   for (let x = 3; x < 30; x += 2) R(x, y0 + 9, 1, 1, "#b3843a");
   R(15, y0 - 8, 2, 3, "#8a5c33");
 }
-function drawBoat(t) {
-  const x = POS.B.x * T, y = POS.B.y * T + Math.round(Math.sin(t * 1.6));
-  R(x - 2, y + 13, 3, 1, "#e8fbff"); R(x + 15, y + 13, 3, 1, "#e8fbff");
-  R(x, y + 7, 16, 1, "#c08a50"); R(x + 1, y + 8, 14, 3, "#7a4a24"); R(x + 2, y + 11, 12, 2, "#5d361a");
-  R(x + 2, y + 8, 12, 1, "#4a2a14"); R(x + 7, y + 6, 2, 2, "#c08a50");
-  line(x + 3, y + 3, x + 12, y + 12, "#b98a55"); R(x + 11, y + 11, 3, 2, "#9a6c3c");
-}
-function drawOld(t) {
-  const x = POS.F.x * T, y = POS.F.y * T, b = Math.sin(t * 2) > .6 ? 1 : 0;
-  C.globalAlpha = .2; ell(x + 8, y + 15, 5, 2, "#000"); C.globalAlpha = 1;
-  const bob = Math.round(Math.sin(t * 2.2) * 1.2);
-  line(x + 2, y + 9, x - 9, y - 13, "#6b4526");
-  C.globalAlpha = .55; line(x - 9, y - 13, x - 12, y - 20 + bob, "#eef6f6"); C.globalAlpha = 1;
-  R(x - 13, y - 21 + bob, 2, 1, "#ffffff"); R(x - 13, y - 20 + bob, 2, 2, "#e2513a");
-  spr(SPR.old, x + 2, y - 2 + b);
-  if (!S.inv.shovel && started) {
-    const my = y - 14 + Math.round(Math.sin(t * 5) * 2);
-    R(x + 6, my - 1, 4, 9, "#2b1d14"); R(x + 7, my, 2, 5, "#ffd54a"); R(x + 7, my + 6, 2, 1, "#ffd54a");
-  }
-}
-function drawSign() {
-  const x = POS.S.x * T, y = POS.S.y * T;
-  C.globalAlpha = .2; ell(x + 8, y + 15, 5, 1, "#000"); C.globalAlpha = 1;
+function drawSign(x, y) {
+  shadow(x + 8, y + 15, 5, 1, .2);
   R(x + 7, y + 6, 2, 10, "#6b4526");
   R(x + 1, y + 1, 14, 8, "#7a4f2a"); R(x + 2, y + 2, 12, 6, "#b5824a"); R(x + 2, y + 2, 12, 1, "#d9a466");
   R(x + 7, y + 3, 2, 3, "#3a2414"); R(x + 6, y + 5, 4, 1, "#3a2414"); R(x + 7, y + 6, 2, 1, "#3a2414");
 }
-function drawChest(t) {
-  const x = POS.C.x * T, y = POS.C.y * T + 2;
-  C.globalAlpha = .2; ell(x + 8, y + 13, 7, 2, "#000"); C.globalAlpha = 1;
-  R(x + 1, y + 5, 14, 8, "#5a3416"); R(x + 2, y + 6, 12, 6, "#8b5a2b"); R(x + 2, y + 11, 12, 1, "#6e4220");
-  R(x + 4, y + 5, 1, 8, "#f2c14e"); R(x + 11, y + 5, 1, 8, "#f2c14e");
-  if (!S.chestOpen) {
-    R(x + 1, y + 1, 14, 5, "#5a3416"); R(x + 2, y + 1, 12, 4, "#a86b34"); R(x + 2, y + 1, 12, 1, "#c58448");
-    R(x + 4, y + 1, 1, 5, "#f2c14e"); R(x + 11, y + 1, 1, 5, "#f2c14e"); R(x + 7, y + 4, 2, 3, "#f2c14e"); R(x + 7, y + 5, 2, 1, "#5a3416");
-  } else {
-    R(x + 1, y - 3, 14, 4, "#5a3416"); R(x + 2, y - 2, 12, 3, "#7a4a22");
-    R(x + 2, y + 5, 12, 2, "#2a1608");
-    const gl = .5 + .5 * Math.sin(t * 3);
-    C.globalCompositeOperation = "lighter"; C.globalAlpha = .25 + gl * .2; ell(x + 8, y + 4, 7, 4, "#ffcf6a");
-    C.globalAlpha = 1; C.globalCompositeOperation = "source-over";
+function drawCrab(f, t) {
+  const [x, y] = lerpPos(f);
+  shadow(x + 8, y + 14, 6, 2);
+  const fr = f.moving ? ((t * 12) | 0) % 2 : 0;
+  spr(SPR.crab[fr], x + 2, y + 6 - (f.moving && fr ? 1 : 0));
+}
+function drawSnake(f, t) {
+  const [x, y] = lerpPos(f), d = f.d, ph = t * (f.moving ? 10 : 4);
+  shadow(x + 8, y + 13, 7, 2);
+  for (let i = 0; i < 12; i++) {
+    const px = x + 8 + d * (i - 7), amp = i > 9 ? .4 : 1.6, py = y + 11 + Math.round(Math.sin(i * .9 - ph) * amp);
+    R(px, py - 1, 1, 1, "#1b5e20"); R(px, py, 1, 1, i % 3 === 0 ? "#2e7d32" : "#4caf50"); R(px, py + 1, 1, 1, "#c5e17a");
   }
-}
-function drawX() {
-  const x = POS.X.x * T, y = POS.X.y * T;
-  if (!S.dug) { for (let i = 0; i < 9; i++) { R(x + 3 + i, y + 3 + i, 2, 2, "#b33a2a"); R(x + 12 - i, y + 3 + i, 2, 2, "#b33a2a"); } }
-  else { ell(x + 8, y + 9, 6, 4, "#b9935a"); ell(x + 8, y + 9, 4, 2, "#6b5232"); ell(x + 13, y + 12, 3, 2, "#e2c088"); }
-}
-function drawCrab(c, t) {
-  const x = (c.ox + (c.x - c.ox) * c.m) * T, y = (c.oy + (c.y - c.oy) * c.m) * T;
-  C.globalAlpha = .22; ell(x + 8, y + 14, 6, 2, "#000"); C.globalAlpha = 1;
-  const f = c.moving ? ((t * 12) | 0) % 2 : 0;
-  spr(SPR.crab[f], x + 2, y + 6 - (c.moving && f ? 1 : 0));
+  const hx = x + 8 + d * 6, hy = y + 10;
+  R(hx - 2, hy - 2, 5, 4, "#1b5e20"); R(hx - 1, hy - 1, 3, 2, "#4caf50"); R(hx + d, hy - 1, 1, 1, "#ffeb3b");
+  if (Math.sin(t * 7 + f.x) > .4) { R(hx + d * 3, hy, 1, 1, "#e2513a"); R(hx + d * 4, hy - 1, 1, 1, "#e2513a"); R(hx + d * 4, hy + 1, 1, 1, "#e2513a"); }
 }
 function drawPlayer(t) {
-  const p = S.p, x = (p.ox + (p.x - p.ox) * p.m) * T, y = (p.oy + (p.y - p.oy) * p.m) * T;
-  C.globalAlpha = .22; ell(x + 8, y + 15, 5, 2, "#000"); C.globalAlpha = 1;
+  const p = S.p, [x, y] = lerpPos(p);
+  shadow(x + 8, y + 15, 5, 2);
   if (S.invT > 0 && ((S.invT / 90) | 0) % 2) return;
   let f = 0; if (p.moving) f = p.steps % 2 ? 1 : 2;
   const bob = p.moving && p.m > .25 && p.m < .75 ? -1 : 0;
   const set = p.dir === "up" ? SPR.up : p.dir === "down" ? SPR.down : SPR.side;
   spr(set[f], x + 2, y - 3 + bob, p.dir === "left");
-  if (S.dig > 0) {
+  if (S.f.dig > 0) {
     const k = Math.sin(t * 18);
     C.save(); C.translate(Math.round(x + 13), Math.round(y + 2 + k * 2)); C.rotate(k * .4); C.drawImage(IC.shovel, -4, -4); C.restore();
   }
 }
+
+// ================= Nước =================
+const SEA_B = [[22, 92, 138], [30, 124, 163], [52, 165, 186]], SEA_L = [[36, 116, 160], [48, 148, 184], [92, 198, 206]];
+function drawSea(t) {
+  const d = wimg.data, swell = 4.5 * (0.5 + 0.5 * Math.sin(t * 0.6));
+  for (let x = 0; x < VW; x++) {
+    const edge = 50.5 + swell + 1.6 * Math.sin(x * 0.13 + t * 0.8) + 0.8 * Math.sin(x * 0.31 - t * 1.3);
+    const wet = 59 + 1.2 * Math.sin(x * 0.13);
+    for (let y = 0; y < 64; y++) {
+      const i = (y * VW + x) * 4;
+      let c, a = 255;
+      if (y < edge) {
+        const v = Math.sin(x * 0.16 + t * 1.1 + Math.sin(y * 0.35 + t * 0.7) * 1.6) + Math.sin(y * 0.5 - t * 0.9 + x * 0.04);
+        const dep = y < edge - 30 ? 0 : y < edge - 13 ? 1 : 2;
+        c = v > 1.74 ? [232, 250, 255] : v > 1.05 ? SEA_L[dep] : SEA_B[dep];
+        if (y > edge - 2.2) c = [244, 251, 249];
+        else if (y > edge - 4.5 && (x + ((t * 7) | 0)) % 6 === 0) c = [206, 238, 238];
+      } else if (y < wet) { c = [110, 80, 45]; a = 46; }
+      else { d[i + 3] = 0; continue; }
+      d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = a;
+    }
+  }
+  wg.putImageData(wimg, 0, 0, 0, 0, VW, 64);
+}
+function drawStream(Lv, t) {
+  const d = wimg.data;
+  for (const w of Lv.water) {
+    const nb = (dx, dy) => Lv.isW(w.x + dx, w.y + dy);
+    const L_ = !nb(-1, 0), R_ = !nb(1, 0), U_ = !nb(0, -1), D_ = !nb(0, 1);
+    for (let py = 0; py < 16; py++) for (let px = 0; px < 16; px++) {
+      const X = w.x * T + px, Y = w.y * T + py, i = (Y * VW + X) * 4;
+      const along = w.v ? Y : X, across = w.v ? X : Y;
+      const v = Math.sin(along * .42 - t * 5 + Math.sin(across * .7) * 1.2) + Math.sin(across * .5 + along * .1 - t * 2) * .6;
+      let c = v > 1.3 ? [170, 228, 220] : v > .55 ? [46, 124, 128] : [30, 90, 100];
+      if ((L_ && px < 2) || (R_ && px > 13) || (U_ && py < 2) || (D_ && py > 13)) c = (X + Y) & 1 ? [58, 74, 52] : [78, 96, 64];
+      else if ((L_ && px < 3) || (R_ && px > 12) || (U_ && py < 3) || (D_ && py > 12)) c = [120, 176, 168];
+      d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255;
+    }
+  }
+  wg.putImageData(wimg, 0, 0);
+}
+
+// ================= Nạp màn & khởi tạo =================
+function loadLevel(id) {
+  L = LV[id];
+  MW = L.map[0].length; MH = L.map.length; VW = MW * T; VH = MH * T;
+  resizeLayers();
+  L.setup(); L.buildBG();
+  lgx.clearRect(0, 0, VW, VH); L.buildLight(lgx);
+  resetLevel();
+  VIEW.init = false;
+  setAmbience();
+}
+function resetLevel() {
+  grid = L.map.map(r => r.split(""));
+  S = { hearts: 3, inv: { ...INV0 }, f: {}, done: false, lock: false, invT: 0, shake: 0, hurts: 0, bumpReady: true, queued: null,
+    prints: [], t0: performance.now(), glint: 0, p: null, foes: [], rocks: [] };
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+    const ch = grid[y][x], base = L.base(y);
+    if (ch === "P") { S.p = { x, y, ox: x, oy: y, m: 1, dur: 150, moving: false, dir: "down", steps: 0 }; grid[y][x] = base; }
+    if (ch === "c" || ch === "s") {
+      S.foes.push({ type: ch === "c" ? "crab" : "snake", x, y, ox: x, oy: y, m: 1, moving: false, d: hash(x, y) < .5 ? 1 : -1, timer: 300 + hash(y, x) * 500 });
+      grid[y][x] = base;
+    }
+    if (ch === "O") { S.rocks.push({ x, y, ox: x, oy: y, m: 1 }); grid[y][x] = base; }
+  }
+  P.length = 0; D = null; dlgEl.classList.remove("show"); held.length = 0;
+  $("done").classList.add("hide");
+}
+
+// ================= Điều khiển =================
+const held = [];
+const KEYS = { ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down", ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right" };
+function press(d) { const i = held.indexOf(d); if (i >= 0) held.splice(i, 1); held.push(d); S.bumpReady = true; S.queued = d; }
+function release(d) { const i = held.indexOf(d); if (i >= 0) held.splice(i, 1); }
+function action() {
+  if (!started) return startGame();
+  if (!$("done").classList.contains("hide")) return $("nextBtn").click();
+  if (D) return advance();
+  if (S.lock) return;
+  const [dx, dy] = DIR[S.p.dir], x = S.p.x + dx, y = S.p.y + dy;
+  L.interact(x, y, tileAt(x, y));
+}
+document.addEventListener("keydown", e => {
+  if (KEYS[e.code]) { e.preventDefault(); if (!e.repeat) press(KEYS[e.code]); }
+  else if (e.code === "Space" || e.code === "Enter") { e.preventDefault(); if (!e.repeat) action(); }
+  else if (e.code === "KeyM") setMute(!AU.muted);
+});
+document.addEventListener("keyup", e => { if (KEYS[e.code]) release(KEYS[e.code]); });
+window.addEventListener("blur", () => held.length = 0);
+document.querySelectorAll(".dpad button").forEach(b => {
+  const d = b.dataset.d;
+  b.addEventListener("pointerdown", e => { e.preventDefault(); b.setPointerCapture(e.pointerId); press(d); });
+  ["pointerup", "pointercancel", "lostpointercapture"].forEach(ev => b.addEventListener(ev, () => release(d)));
+});
+$("aBtn").addEventListener("pointerdown", e => { e.preventDefault(); action(); });
+dlgEl.addEventListener("click", advance);
+$("muteBtn").onclick = () => setMute(!AU.muted);
+$("resetBtn").onclick = () => { if (started) { resetLevel(); toast("Chơi lại màn " + L.label); } };
+$("againBtn").onclick = () => resetLevel();
+$("nextBtn").onclick = () => { if (L.next) goLevel(L.next); else { freshInv(); goLevel("beach"); } };
+$("startBtn").onclick = () => startGame();
+$("freshBtn").onclick = () => { freshInv(); loadLevel("beach"); startGame(); };
+function freshInv() { INV0 = { shovel: false, key: false, map: 0, torch: false, banana: 0 }; store("khobau-save", null); }
+
+function playIntro() { banner(); setTimeout(() => say(L.intro), 2500); }
+function startGame() {
+  if (started) return;
+  audioInit(); setAmbience(); started = true; S.t0 = performance.now();
+  $("intro").classList.add("hide");
+  playIntro();
+}
+function goLevel(id) {
+  const f = $("fade"); f.classList.add("show");
+  setTimeout(() => { loadLevel(id); f.classList.remove("show"); playIntro(); }, 650);
+}
+
+// ================= Cập nhật =================
+function tryMove(d) {
+  const p = S.p, [dx, dy] = DIR[d]; p.dir = d;
+  const nx = p.x + dx, ny = p.y + dy;
+  const rk = rockAt(nx, ny);
+  if (rk) {
+    const bx = nx + dx, by = ny + dy, bt = tileAt(bx, by);
+    const free = bt === "~" || (bt !== "#" && !L.solid.includes(bt) && !"NE^".includes(bt) && !rockAt(bx, by) && !foeAt(bx, by));
+    if (free) {
+      rk.ox = rk.x; rk.oy = rk.y; rk.x = bx; rk.y = by; rk.m = 0; rk.sink = bt === "~";
+      step(p, nx, ny, 230); SFX.push();
+      puff(bx * T + 8 - dx * 8, by * T + 14, 4, { c: ["#5a8240", "#8a6a42"], sp: 25, up: 15, g: 40, life: 400 });
+    } else if (S.bumpReady) { S.bumpReady = false; toast("Tảng đá kẹt rồi, không đẩy được"); }
+    return;
+  }
+  if (walkable(nx, ny)) {
+    if (L.id === "beach" && p.y >= 3 && p.y <= 10) { S.prints.push({ x: p.x * T + 8, y: p.y * T + 12, v: dy !== 0, t: 0 }); if (S.prints.length > 40) S.prints.shift(); }
+    step(p, nx, ny, 150); SFX.step();
+    puff(p.ox * T + 8, p.oy * T + 14, 2, { c: L.id === "beach" ? DUST : ["#6b5a2e", "#5a8240", "#8a6a42"], sp: 20, up: 12, g: 40, life: 350 });
+  } else if (S.bumpReady) { S.bumpReady = false; L.interact(nx, ny, tileAt(nx, ny)); }
+}
+function step(p, nx, ny, dur) { p.ox = p.x; p.oy = p.y; p.x = nx; p.y = ny; p.m = 0; p.dur = dur; p.moving = true; p.steps++; }
+function update(dt, t) {
+  const p = S.p, frozen = !started || D || S.lock;
+  if (D) {
+    const Ln = D.lines[D.i];
+    if (D.n < Ln.t.length) {
+      D.acc += dt;
+      while (D.acc > 26 && D.n < Ln.t.length) { D.acc -= 26; D.n++; if (D.n % 3 === 0 && Ln.t[D.n - 1] !== " ") SFX.blip(Ln.who); }
+      txEl.textContent = Ln.t.slice(0, D.n);
+    }
+  }
+  if (p.moving) { p.m += dt / p.dur; if (p.m >= 1) { p.m = 1; p.moving = false; L.arrive(grid[p.y][p.x], p.x, p.y); } }
+  if (!frozen && !p.moving && (held.length || S.queued)) { tryMove(held.length ? held[held.length - 1] : S.queued); S.queued = null; }
+  else if (frozen) S.queued = null;
+
+  for (let i = S.rocks.length - 1; i >= 0; i--) {
+    const r = S.rocks[i];
+    if (r.m < 1) {
+      r.m = Math.min(1, r.m + dt / 230);
+      if (r.m >= 1 && r.sink) {
+        S.rocks.splice(i, 1); grid[r.y][r.x] = "o"; SFX.splash();
+        puff(r.x * T + 8, r.y * T + 8, 26, { c: ["#e8fbff", "#aee6e0", "#7cc6c0"], sp: 80, up: 70, g: 180, life: 700, s: 2 });
+        if (!S.f.bridge) { S.f.bridge = true; toast("Tảng đá lấp suối thành bậc đá!"); }
+      }
+    }
+  }
+  if (!frozen) for (const f of S.foes) {
+    if (f.moving) { f.m += dt / (f.type === "snake" ? 300 : 260); if (f.m >= 1) { f.m = 1; f.moving = false; } continue; }
+    f.timer -= dt; if (f.timer > 0) continue;
+    f.timer = (f.type === "snake" ? 380 : 330) + Math.random() * 160;
+    if (Math.random() < .15) { f.timer += 400; continue; }
+    if (foeOK(f.x + f.d, f.y)) { f.ox = f.x; f.oy = f.y; f.x += f.d; f.m = 0; f.moving = true; } else f.d *= -1;
+  }
+  if (S.invT > 0) S.invT -= dt;
+  if (S.shake > 0) S.shake -= dt;
+  if (started && !frozen && S.invT <= 0 && S.hearts > 0) {
+    const [px, py] = lerpPos(p);
+    for (const f of S.foes) {
+      const [fx, fy] = lerpPos(f);
+      if (Math.abs(fx - px) < 9.6 && Math.abs(fy - py) < 9.6) { hurt(); break; }
+    }
+  }
+  for (let i = P.length - 1; i >= 0; i--) {
+    const q = P[i]; q.t += dt; if (q.t > q.life) { P.splice(i, 1); continue; }
+    q.vy += q.g * dt / 1000; q.x += q.vx * dt / 1000; q.y += q.vy * dt / 1000;
+    if (q.sway) q.x += Math.sin(q.t / 350 + q.ph) * .35;
+  }
+  for (const f of S.prints) f.t += dt;
+  L.update(dt, t);
+}
+
+// ================= Vẽ =================
 function render(t) {
   C = ctx;
-  ctx.save();
   ctx.drawImage(bg, 0, 0);
-  drawWater(t); ctx.drawImage(wc, 0, 0);
+  L.under(t);
   for (const f of S.prints) {
     const a = Math.max(0, 1 - f.t / 8000); if (!a) continue;
     C.globalAlpha = a * .35;
@@ -706,46 +1109,25 @@ function render(t) {
     else { R(f.x - 3, f.y - 2, 2, 2, "#a8834e"); R(f.x + 1, f.y + 1, 2, 2, "#a8834e"); }
   }
   C.globalAlpha = 1;
-  drawX();
-  if (S.inv.map > 0 && !S.done) {
-    const ax = POS.E.x * T + 8, ay = POS.E.y * T - 10 + Math.round(Math.sin(t * 5) * 2);
-    R(ax - 4, ay - 1, 8, 7, "#2b1d14"); R(ax - 1, ay, 2, 3, "#ffd54a"); R(ax - 3, ay + 2, 6, 1, "#ffd54a"); R(ax - 2, ay + 3, 4, 1, "#ffd54a"); R(ax - 1, ay + 4, 2, 1, "#ffd54a");
-  }
-  const ents = [];
-  palms.forEach(pl => ents.push([pl.y * T + T, () => drawPalm(pl.x * T + 8, pl.y * T + T - 1, pl.s, t)]));
-  ents.push([7 * T, drawHut], [POS.B.y * T + T, () => drawBoat(t)], [POS.F.y * T + T, () => drawOld(t)],
-    [POS.S.y * T + T, drawSign], [POS.C.y * T + T - .5, () => drawChest(t)]);
-  S.crabs.forEach(c => ents.push([(c.oy + (c.y - c.oy) * c.m) * T + T, () => drawCrab(c, t)]));
-  ents.push([(S.p.oy + (S.p.y - S.p.oy) * S.p.m) * T + T + .1, () => drawPlayer(t)]);
+  const ents = [], add = (y, fn) => ents.push([y, fn]);
+  L.ents(t, add);
+  S.foes.forEach(f => add(lerpPos(f)[1] + T, () => f.type === "crab" ? drawCrab(f, t) : drawSnake(f, t)));
+  add(lerpPos(S.p)[1] + T + .1, () => drawPlayer(t));
   ents.sort((a, b) => a[0] - b[0]).forEach(e => e[1]());
-  // bóng mây
-  C.globalAlpha = .07;
-  for (const c of clouds) { ell(c.x, c.y, 34 * c.s, 9 * c.s, "#0a1a2a"); ell(c.x + 18 * c.s, c.y - 6 * c.s, 22 * c.s, 8 * c.s, "#0a1a2a"); }
-  C.globalAlpha = 1;
-  // hạt
   for (const q of P) {
     const a = 1 - q.t / q.life;
     if (q.glow) {
       C.globalCompositeOperation = "lighter"; C.globalAlpha = a * .3; ell(q.x, q.y, 2, 2, q.c);
       C.globalAlpha = a; R(q.x, q.y, 1, 1, "#ffffff"); C.globalCompositeOperation = "source-over";
-    } else { C.globalAlpha = a; R(q.x, q.y, q.s, q.s, q.c); }
+    } else { C.globalAlpha = q.sway ? Math.min(1, a * 3) : a; R(q.x, q.y, q.s, q.s, q.c); }
   }
   C.globalAlpha = 1;
-  if (gull.on) {
-    const x = gull.x, y = gull.y, up = ((t * 6) | 0) % 2;
-    C.globalAlpha = .15; R(x - 3, y + 30, 7, 1, "#000"); C.globalAlpha = 1;
-    const w = "#f4f6f8", k = "#3a3f46";
-    R(x - 1, y + 1, 3, 1, w); R(x + 2, y + 1, 1, 1, "#f2b14e");
-    if (up) { R(x - 2, y, 1, 1, w); R(x - 3, y - 1, 1, 1, k); R(x + 2, y, 1, 1, w); R(x + 3, y - 1, 1, 1, k); }
-    else { R(x - 2, y + 1, 1, 1, w); R(x - 3, y + 2, 1, 1, k); R(x + 3, y + 1, 1, 1, w); R(x + 4, y + 2, 1, 1, k); }
-  }
-  ctx.restore();
+  L.over(t);
   ctx.drawImage(light, 0, 0);
   blit();
 }
 function blit() {
-  const { s, w, h } = VIEW, p = S.p;
-  const px = (p.ox + (p.x - p.ox) * p.m) * T + 8, py = (p.oy + (p.y - p.oy) * p.m) * T + 8;
+  const { s, w, h } = VIEW, [lx, ly] = lerpPos(S.p), px = lx + 8, py = ly + 8;
   const clampC = (v, view, max) => view >= max ? (max - view) / 2 : Math.max(0, Math.min(max - view, v));
   const tx = clampC(px - w / 2, w, VW), ty = clampC(py - h / 2, h, VH);
   if (!VIEW.init) { VIEW.cx = tx; VIEW.cy = ty; VIEW.init = true; }
@@ -753,27 +1135,41 @@ function blit() {
   let ox = Math.round(VIEW.cx), oy = Math.round(VIEW.cy);
   if (S.shake > 0) { ox += Math.round((Math.random() - .5) * 4); oy += Math.round((Math.random() - .5) * 4); }
   out.imageSmoothingEnabled = false;
-  out.fillStyle = "#0e2a3a"; out.fillRect(0, 0, cv.width, cv.height);
+  out.fillStyle = L.id === "forest" ? "#0b1a10" : "#0e2a3a"; out.fillRect(0, 0, cv.width, cv.height);
   out.drawImage(scene, 0, 0, VW, VH, -ox * s, -oy * s, VW * s, VH * s);
+  const W_ = cv.width, H_ = cv.height, g = out.createRadialGradient(W_ / 2, H_ / 2, Math.min(W_, H_) * .42, W_ / 2, H_ / 2, Math.max(W_, H_) * .72);
+  g.addColorStop(0, "rgba(6,12,20,0)"); g.addColorStop(1, "rgba(6,12,20," + L.vign + ")");
+  out.fillStyle = g; out.fillRect(0, 0, W_, H_);
   if (started) { C = out; out.save(); out.scale(s, s); hud(w); out.restore(); C = ctx; }
 }
 function hud(vw) {
-  C.globalAlpha = .55; R(3, 3, 34, 10, "#0b1520"); R(vw - 61, 3, 58, 12, "#0b1520"); C.globalAlpha = 1;
+  C.globalAlpha = .55; R(3, 3, 34, 10, "#0b1520"); R(vw - 72, 3, 69, 12, "#0b1520"); C.globalAlpha = 1;
   for (let i = 0; i < 3; i++) spr(S.hearts > i ? IC.heart : IC.heartE, 5 + i * 10, 5);
-  const x0 = vw - 59;
+  const x0 = vw - 70;
   C.globalAlpha = S.inv.shovel ? 1 : .2; spr(IC.shovel, x0, 5);
   C.globalAlpha = S.inv.key ? 1 : .2; spr(IC.key, x0 + 11, 7);
+  C.globalAlpha = S.inv.torch ? 1 : .2; spr(IC.torch, x0 + 21, 5);
   C.globalAlpha = 1;
-  for (let i = 0; i < 3; i++) spr(S.inv.map > i ? IC.map : IC.mapE, x0 + 22 + i * 11, 5);
+  for (let i = 0; i < 3; i++) spr(S.inv.map > i ? IC.map : IC.mapE, x0 + 33 + i * 11, 5);
+  if (L.id === "forest" && !S.f.fed) {
+    C.globalAlpha = .55; R(3, 15, 34, 10, "#0b1520"); C.globalAlpha = 1;
+    spr(IC.banana, 5, 16); text(S.inv.banana + "/3", 16, 18, S.inv.banana >= 3 ? "#ffd84a" : "#f6efe3");
+  }
 }
 
 // ================= Vòng lặp =================
-newGame();
+const SAVE = store("khobau-save");
+if (SAVE && LV[SAVE.level] && SAVE.level !== "beach") {
+  INV0 = { ...INV0, ...SAVE.inv };
+  $("startBtn").textContent = "Tiếp tục: " + LV[SAVE.level].label;
+  $("freshBtn").hidden = false;
+  loadLevel(SAVE.level);
+} else loadLevel("beach");
 fit(); window.addEventListener("resize", fit);
 let last = performance.now(), TT = 0;
 function frame(n) {
   const dt = Math.min(50, n - last); last = n; TT += dt / 1000;
-  update(dt); render(TT);
+  update(dt, TT); render(TT);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
