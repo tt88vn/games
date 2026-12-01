@@ -107,10 +107,10 @@
     </div>
     <div class="ov hide" id="done">
       <div class="sub" id="dSub"></div>
-      <h1>HOÀN THÀNH!</h1>
+      <h1 id="dTitle">HOÀN THÀNH!</h1>
       <div class="stats">
-        <div><b id="stTime">0:00</b>Thời gian</div>
-        <div><b id="stHurt">0</b>Lần bị thương</div>
+        <div><b id="stTime">0:00</b><span id="lbTime">Thời gian</span></div>
+        <div><b id="stHurt">0</b><span id="lbHurt">Lần bị thương</span></div>
         <div><b id="stMap">1/3</b>Mảnh bản đồ</div>
       </div>
       <p id="dText"></p>
@@ -238,7 +238,8 @@ const SYM_ROWS = {
 };
 const SYM = {}, SYM_NAME = { 1: "MẶT TRỜI", 2: "MẶT TRĂNG", 3: "NGÔI SAO", 4: "SÓNG NƯỚC" };
 for (const k in SYM_ROWS) SYM[k] = { dim: sprite(SYM_ROWS[k], { y: "#7d8a9c" }), lit: sprite(SYM_ROWS[k], { y: "#ffe08a" }), carve: sprite(SYM_ROWS[k], { y: "#e0c896" }) };
-const FONT = { 0: "111101101101111", 1: "010110010010111", 2: "111001111100111", 3: "111001111001111", "/": "001001010100100" };
+const FONT = { 0: "111101101101111", 1: "010110010010111", 2: "111001111100111", 3: "111001111001111", "/": "001001010100100", B: "110101110101110" };
+IC.bottle = sprite(["..cc....", "..cc....", ".gggg...", ".gwgg...", ".gwgg...", ".gggg...", ".gggg..."], { c: "#a06a38", g: "#7ac8b0", w: "#e8fff8" });
 function text(str, x, y, c) { [...str].forEach((ch, i) => { const f = FONT[ch]; if (f) for (let k = 0; k < 15; k++) if (f[k] === "1") R(x + i * 4 + k % 3, y + ((k / 3) | 0), 1, 1, c); }); }
 
 // ================= Âm thanh (Web Audio, không dùng file) =================
@@ -297,8 +298,8 @@ function audioInit() {
 function setAmbience() {
   if (!AU.ctx) return;
   const t = AU.ctx.currentTime;
-  AU.waveBus.gain.setTargetAtTime(L.id === "beach" ? 1 : 0, t, .8);
-  AU.windBus.gain.setTargetAtTime(L.id === "forest" ? 1 : L.id === "cave" ? .6 : 0, t, .8);
+  AU.waveBus.gain.setTargetAtTime(L.id === "beach" ? 1 : L.id === "summit" ? .35 : 0, t, .8);
+  AU.windBus.gain.setTargetAtTime(L.id === "forest" ? 1 : L.id === "cave" ? .6 : L.id === "summit" ? 1.6 : 0, t, .8);
 }
 function tone(f, t, dur, vol, type = "triangle", dest = AU.fx, slide) {
   const a = AU.ctx; if (!a) return;
@@ -352,7 +353,7 @@ const DIR = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 const tileAt = (x, y) => (x < 0 || y < 0 || x >= MW || y >= MH) ? "#" : grid[y][x];
 const rockAt = (x, y) => S.rocks.find(r => r.x === x && r.y === y);
 const foeAt = (x, y) => S.foes.find(f => f.x === x && f.y === y);
-const FOES = { c: ["crab"], s: ["snake"], h: ["bat"], j: ["bat", "v"] };
+const FOES = { c: ["crab"], s: ["snake"], h: ["bat"], j: ["bat", "v"], z: ["bee"] };
 function walkable(x, y) {
   const t = tileAt(x, y);
   if (t === "#" || L.solid.includes(t) || rockAt(x, y)) return false;
@@ -367,7 +368,7 @@ const lerpPos = o => [(o.ox + (o.x - o.ox) * o.m) * T, (o.oy + (o.y - o.oy) * o.
 function puff(x, y, n, o) {
   for (let i = 0; i < n; i++) P.push({ x, y, vx: (Math.random() - .5) * (o.sp || 30), vy: -Math.random() * (o.up || 30) - (o.up0 || 0),
     g: o.g ?? 60, life: (o.life || 600) * (.6 + Math.random() * .6), t: 0, c: o.c[(Math.random() * o.c.length) | 0], glow: o.glow, s: o.s || 1,
-    sway: o.sway, ph: Math.random() * 6 });
+    sway: o.sway, ph: Math.random() * 6, w: o.w });
 }
 const DUST = ["#e2bf82", "#f8e4b6", "#d6b073"], GOLD = ["#ffe08a", "#ffd15c", "#fff4c8", "#ffb84d"];
 
@@ -394,6 +395,10 @@ function drawPortrait(Ln) {
   else if (Ln.who === "item") {
     pctx.fillStyle = "rgba(255,220,140,.18)"; pctx.beginPath(); pctx.arc(10, 10, 8, 0, 7); pctx.fill();
     const ic = IC[Ln.icon]; pctx.drawImage(ic, 10 - (ic.width >> 1), 10 - (ic.height >> 1));
+  } else if (Ln.who === "letter") {
+    pctx.fillStyle = "#c4a66a"; pctx.fillRect(3, 2, 14, 16); pctx.fillStyle = "#ead7a4"; pctx.fillRect(4, 3, 12, 14);
+    pctx.fillStyle = "#8a6a42"; for (let i = 0; i < 5; i++) pctx.fillRect(6, 5 + i * 2, i === 4 ? 5 : 8, 1);
+    pctx.fillStyle = "#c0392b"; pctx.fillRect(12, 14, 3, 2);
   } else if (Ln.who === "mural") {
     pctx.fillStyle = "#584d5c"; pctx.fillRect(0, 0, 20, 20);
     ORDER.forEach((id, i) => pctx.drawImage(SYM[id].carve, 2 + (i % 2) * 9, 2 + (i >> 1) * 9));
@@ -424,17 +429,22 @@ function hurt() {
     setTimeout(() => say([ti(L.hurtText)], () => resetLevel()), 450);
   }
 }
+let RUN = { time: 0, hurts: 0 };
+const mmss = s => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
 function complete() {
   S.done = true; S.lock = true; SFX.fanfare();
   const s = Math.round((performance.now() - S.t0) / 1000);
-  $("stTime").textContent = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
-  $("stHurt").textContent = S.hurts;
+  RUN = { time: RUN.time + s, hurts: RUN.hurts + S.hurts };
+  const fin = !L.next;
+  $("dTitle").textContent = fin ? "PHÁ ĐẢO!" : "HOÀN THÀNH!";
+  $("stTime").textContent = mmss(fin ? RUN.time : s); $("lbTime").textContent = fin ? "Tổng thời gian" : "Thời gian";
+  $("stHurt").textContent = fin ? RUN.hurts : S.hurts; $("lbHurt").textContent = fin ? "Tổng lần bị thương" : "Lần bị thương";
   $("stMap").textContent = S.inv.map + "/3";
   $("dSub").textContent = L.name;
   $("dText").textContent = L.doneText;
   $("nextBtn").textContent = L.next ? "Tiếp tục: " + LV[L.next].label + " →" : "Chơi lại từ đầu";
-  if (L.next) { INV0 = { ...S.inv, key: false, banana: 0 }; store("khobau-save", { level: L.next, inv: INV0 }); }
-  setTimeout(() => $("done").classList.remove("hide"), 700);
+  if (L.next) { INV0 = { ...S.inv, key: false, banana: 0 }; store("khobau-save", { level: L.next, inv: INV0, run: RUN }); }
+  setTimeout(() => $("done").classList.remove("hide"), fin ? 400 : 700);
 }
 
 // =====================================================================
@@ -851,9 +861,9 @@ function drawBoulder(x, y) {
   ell(cx, cy, 7, 7, "#34363b"); ell(cx, cy, 6, 6, "#858891"); ell(cx, cy + 2, 5, 3, "#676a72"); ell(cx - 2, cy - 2, 3, 3, "#a9acb4");
   R(cx - 3, cy - 4, 2, 1, "#d3d6dc"); R(cx + 1, cy - 6, 4, 1, "#5b8a3c"); R(cx + 2, cy - 5, 3, 1, "#6f9e4a");
 }
-function drawPalm(px, py, s, t) {
+function drawPalm(px, py, s, t, lo) {
   shadow(px + 6, py - 1, 10, 3, .16);
-  const lean = (s > .5 ? 1 : -1) * (4 + s * 4), sw = Math.sin(t * .9 + s * 7);
+  const lean = lo ?? (s > .5 ? 1 : -1) * (4 + s * 4), sw = Math.sin(t * .9 + s * 7);
   let x = px, y = py;
   for (let i = 0; i < 15; i++) {
     const f = i / 14; x = px + lean * f * f + sw * f * f * .8; y = py - 2 - i * 2;
@@ -993,9 +1003,9 @@ function drawDark(lights) {
 // 1-4 phiến đá (mặt trời, trăng, sao, sóng)  G cửa đá  K rương  E lối ra  P Tí  h/j dơi
 const ORDER = [3, 1, 4, 2];
 const CAVE = {
-  id: "cave", name: "Màn 3 · Hang Tối", title: "HANG TỐI", label: "Hang Tối", next: null,
+  id: "cave", name: "Màn 3 · Hang Tối", title: "HANG TỐI", label: "Hang Tối", next: "summit",
   hurtText: "Ái! Bị dơi va trúng đầu... Làm lại màn này nào!",
-  doneText: "Ba mảnh bản đồ đã ghép lại: kho báu nằm trên Đỉnh Mai Rùa! Màn cuối sẽ có trong bản đầy đủ.",
+  doneText: "Ba mảnh bản đồ đã ghép lại: kho báu nằm trên Đỉnh Mai Rùa! Lối ra của hang dẫn thẳng lên đỉnh núi...",
   vign: .3,
   music: { bass: [73.42, 65.41, 58.27, 65.41], root: 293.66, scale: [0, 3, 5, 7, 10, 12, 15], step: .5, decay: 1.3, wave: "sine" },
   map: [
@@ -1199,7 +1209,224 @@ const CAVE = {
   }
 };
 
-Object.assign(LV, { beach: BEACH, forest: FOREST, cave: CAVE });
+// =====================================================================
+// MÀN 4: ĐỈNH MAI RÙA
+// =====================================================================
+// C vách núi (nhìn xuống biển)  . nền mai rùa  T cây dừa cong  Y dừa thường  b bụi cây  R đá
+// U tượng rùa đá  F cờ hải tặc  ^ cửa hang  P Tí  z ong
+function hexCell(x, y, sz) {
+  const q = (2 / 3 * x) / sz, r = (-1 / 3 * x + Math.sqrt(3) / 3 * y) / sz, c = -q - r;
+  let rx = Math.round(q), ry = Math.round(r), rz = Math.round(c);
+  const dx = Math.abs(rx - q), dy = Math.abs(ry - r), dz = Math.abs(rz - c);
+  if (dx > dy && dx > dz) rx = -ry - rz; else if (dy > dz) ry = -rx - rz; else rz = -rx - ry;
+  return [Math.max(Math.abs(rx - q), Math.abs(ry - r), Math.abs(rz - c)), rx, ry];
+}
+function drawBee(f, t) {
+  const [x, y] = lerpPos(f), cx = x + 8 + Math.round(Math.sin(t * 9 + f.x) * 1.5), cy = y + 6 + Math.round(Math.sin(t * 7 + f.y * 3) * 2);
+  shadow(x + 8, y + 14, 3, 1, .25);
+  const w = ((t * 20) | 0) % 2;
+  C.globalAlpha = .8; R(cx - 2, cy - 3 + w, 2, 2, "#eaf6ff"); R(cx + 1, cy - 3 + w, 2, 2, "#eaf6ff"); C.globalAlpha = 1;
+  R(cx - 2, cy - 1, 5, 3, "#f2c14e"); R(cx - 1, cy - 1, 1, 3, "#2b1d14"); R(cx + 1, cy - 1, 1, 3, "#2b1d14");
+  R(cx + 3 * f.d, cy, 1, 1, "#2b1d14"); R(cx - 3 * f.d, cy, 1, 1, "#5a4020");
+}
+const SUMMIT = {
+  id: "summit", name: "Màn 4 · Đỉnh Mai Rùa", title: "ĐỈNH MAI RÙA", label: "Đỉnh Mai Rùa", next: null,
+  hurtText: "Ui da! Bị ong đốt sưng cả tay... Làm lại màn này nào!",
+  doneText: "Cảm ơn bạn đã cùng bé Tí phiêu lưu khắp Đảo Rùa: bãi biển, rừng rậm, hang tối và đỉnh núi!",
+  vign: .2,
+  music: { bass: [130.81, 174.61, 196, 130.81], root: 392, scale: [0, 2, 4, 7, 9, 12, 14, 16], step: .28, decay: .6, wave: "triangle" },
+  map: [
+    "CCCCCCCCCCCCCCCCCCCCCCCC",
+    "CCCCCCC..........CCCCCCC",
+    "CCCC.......F........CCCC",
+    "CCC...b..........Y...CCC",
+    "CC..R................bCC",
+    "CC.....z...........R..CC",
+    "C..Y..................CC",
+    "C.....................CC",
+    "C....T................CC",
+    "C..b..........z.......CC",
+    "CC....R..............CCC",
+    "CC.......b......U....CCC",
+    "CCC..Y............b.CCCC",
+    "CCCC.....R........CCCCCC",
+    "CCCCCCC....P...CCCCCCCCC",
+    "CCCCCCCCCCC^CCCCCCCCCCCC"
+  ],
+  solid: "CTYbRUF^",
+  base: () => ".",
+  intro: [
+    ti("Đỉnh Mai Rùa đây rồi! Gió lồng lộng, nhìn xuống thấy cả biển xanh và những đám mây."),
+    item("map", "Lời trên bản đồ: TỪ CÂY DỪA CONG, ĐI 3 BƯỚC VỀ PHÍA MẶT TRỜI MỌC RỒI ĐÀO."),
+    ti("Mặt trời mọc ở phía Đông, tức là bên phải! Còn mũi tên vàng trên la bàn đá chỉ phía Bắc."),
+    { n: "Mẹo", who: "item", icon: "shovel", t: "Đứng trên ô muốn đào rồi bấm Space (hoặc nút A) để đào. Coi chừng ong!" }
+  ],
+  setup() {
+    const L = this; L.pos = {}; L.palms = []; L.bush = [];
+    L.map.forEach((r, y) => [...r].forEach((ch, x) => {
+      if ("TUF^".includes(ch)) L.pos[ch] = { x, y };
+      if (ch === "Y") L.palms.push({ x, y, s: hash(x, y, 70) });
+      if (ch === "b") L.bush.push({ x, y });
+    }));
+    L.T1 = { x: L.pos.T.x + 3, y: L.pos.T.y }; L.T2 = { x: L.pos.U.x, y: L.pos.U.y - 4 };
+    L.clouds = Array.from({ length: 7 }, (_, i) => ({ x: hash(i, 1, 71) * VW, y: hash(i, 2, 71) * VH, s: .7 + hash(i, 3, 71) * .8, v: 3 + hash(i, 4, 71) * 4 }));
+    L.landC = L.landC || mk(VW, VH);
+  },
+  clue() { return S.f.found1 ? "Từ TƯỢNG RÙA ĐÁ, đi 4 bước về phía BẮC (đi lên) rồi đào." : "Từ CÂY DỪA CONG, đi 3 bước về phía MẶT TRỜI MỌC (bên phải) rồi đào."; },
+  buildBG() {
+    const map = this.map, land = (x, y) => y >= 0 && y < MH && x >= 0 && x < MW && map[y][x] !== "C";
+    // biển xa phía dưới vách núi
+    paintPixels(bgx, (x, y) => { const r = hash(x, y, 72), v = Math.sin(x * .2 + Math.sin(y * .3) * 2) + Math.sin(y * .45); return r < .004 ? "#cfe8f4" : v > 1.6 ? "#3f7d9e" : r < .08 ? "#244f6c" : "#2a5a7a"; });
+    // mặt đất hình mai rùa (lớp riêng, trong suốt ở chỗ vách núi)
+    const lc = this.landC; lc.width = VW; lc.height = VH;
+    const g = lc.getContext("2d"), img = g.createImageData(VW, VH), d = img.data;
+    for (let y = 0; y < VH; y++) for (let x = 0; x < VW; x++) {
+      const tx = x >> 4, ty = y >> 4, px = x & 15, py = y & 15, r = hash(x, y, 73), i = (y * VW + x) * 4;
+      let c = null;
+      if (map[ty][tx] === "C") {
+        if (land(tx, ty - 1) && py < 11) c = py === 0 ? "#6f9a48" : py > 8 ? "#4a3626" : Math.sin(y * 1.4 + x * .1) > .6 ? "#9a7a56" : r < .1 ? "#6a4e36" : "#7a5a3e";
+      } else {
+        const [e, hx, hy] = hexCell(x + 7, y + 3, 26);
+        const tint = hash(hx, hy, 74) < .5;
+        c = e > .46 ? "#7a9448" : e > .42 ? "#9cb866" : r < .05 ? "#7c9a4c" : r < .009 ? "#fff27a" : tint ? "#93ad5e" : "#88a456";
+        if (r > .996) c = "#ff9fbf";
+        const edge = (!land(tx - 1, ty) && px < 2) || (!land(tx + 1, ty) && px > 13) || (!land(tx, ty - 1) && py < 2);
+        if (edge) c = (x + y) & 1 ? "#8a7a5a" : "#a89870";
+      }
+      if (c) { const h = hex(c); d[i] = h[0]; d[i + 1] = h[1]; d[i + 2] = h[2]; d[i + 3] = 255; }
+    }
+    g.putImageData(img, 0, 0);
+    C = g;
+    for (let ty = 0; ty < MH; ty++) for (let tx = 0; tx < MW; tx++) if (map[ty][tx] === "R") drawRock(tx, ty, "#6a8240", true);
+    // la bàn đá: mũi tên vàng chỉ Bắc
+    const cx = 14 * T + 8, cy = 13 * T + 8;
+    ell(cx, cy + 1, 7, 6, "#6a5e48"); ell(cx, cy, 7, 6, "#b9a98a"); ell(cx, cy, 5, 4, "#a8987a");
+    R(cx, cy - 6, 1, 6, "#f2c14e"); R(cx - 1, cy - 5, 3, 1, "#f2c14e"); R(cx, cy, 1, 4, "#7a6e5a"); R(cx - 5, cy, 5, 1, "#7a6e5a"); R(cx + 1, cy, 5, 1, "#7a6e5a");
+    text("B", cx - 1, cy - 13, "#f2c14e");
+    const e = this.pos["^"]; R(e.x * T + 2, e.y * T, 12, 10, "#1a161e"); R(e.x * T + 3, e.y * T, 10, 2, "#3a3440");
+    C = ctx;
+  },
+  buildLight(g) {
+    const gr = g.createLinearGradient(0, 0, VW * .6, VH);
+    gr.addColorStop(0, "rgba(255,176,96,.2)"); gr.addColorStop(1, "rgba(255,176,96,0)");
+    g.fillStyle = gr; g.fillRect(0, 0, VW, VH);
+  },
+  digAt(x, y) {
+    S.f.holes = S.f.holes || {};
+    if (S.f.holes[x + "," + y]) return toast("Chỗ này đào rồi");
+    S.lock = true; S.f.dig = 800; S.f.digAt = [x, y]; SFX.dig();
+  },
+  digResult(x, y) {
+    S.f.holes[x + "," + y] = true;
+    const tg = S.f.found1 ? this.T2 : this.T1;
+    if (x === tg.x && y === tg.y) {
+      if (!S.f.found1) {
+        S.f.found1 = true;
+        give("bottle", "Một CHAI THỦY TINH cũ! Bên trong có mảnh giấy...", () => say([
+          { n: "Mảnh giấy trong chai", who: "item", icon: "bottle", t: "TỪ TƯỢNG RÙA ĐÁ, ĐI 4 BƯỚC VỀ PHÍA BẮC RỒI ĐÀO." },
+          ti("Phía Bắc là đi lên. Tượng rùa đá ở đâu nhỉ?")
+        ]));
+      } else this.treasure();
+      return;
+    }
+    const dist = Math.abs(x - tg.x) + Math.abs(y - tg.y);
+    S.f.fails = (S.f.fails || 0) + 1;
+    toast(dist <= 1 ? "Gần lắm rồi! Đất quanh đây hơi xốp..." : "Chỉ có đất đá thôi...");
+    if (S.f.fails % 3 === 0) setTimeout(() => !D && say([ti("Đếm lại xem nào... " + this.clue())]), 500);
+  },
+  treasure() {
+    S.lock = true; S.f.treasure = true; S.f.fw = 5000; SFX.chest();
+    const c = this.T2;
+    puff(c.x * T + 8, c.y * T + 6, 60, { c: GOLD, glow: true, sp: 110, up: 110, up0: 20, g: 90, life: 1600 });
+    setTimeout(() => SFX.fanfare(), 700);
+    setTimeout(() => say([
+      item("map", "Một chiếc RƯƠNG VÀNG đầy ắp vàng bạc và châu báu!"),
+      ti("Kho báu của thuyền trưởng Râu Xám! Mình tìm được rồi!!!"),
+      ti("Ơ, trên nắp rương có một lá thư..."),
+      { n: "Lá thư của Râu Xám", who: "letter", t: "Gửi người tìm thấy chiếc rương này: Ta đã đi khắp bảy biển, gặp biết bao bạn bè và vượt qua biết bao thử thách..." },
+      { n: "Lá thư của Râu Xám", who: "letter", t: "Vàng bạc rồi sẽ tiêu hết, nhưng những chuyến đi sẽ ở lại với ngươi mãi mãi. KHO BÁU THẬT SỰ LÀ CHUYẾN PHIÊU LƯU. Ký tên: Râu Xám." },
+      ti("Chuyến phiêu lưu à... Ông lão đánh cá, chú khỉ tham ăn, cái hang tối om... Đúng là một chuyến đi tuyệt vời!")
+    ], () => { S.lock = false; complete(); }), 1800);
+  },
+  update(dt, t) {
+    for (const c of this.clouds) { c.x += c.v * dt / 1000; if (c.x > VW + 60) { c.x = -60; c.y = Math.random() * VH; } }
+    if (Math.random() < dt / 180) puff(VIEW.cx - 10, VIEW.cy + Math.random() * VIEW.h, 1, { c: ["#ffffff"], sp: 0, up: 0, g: 0, life: 1400, w: 6, up0: 0 });
+    for (const q of P) if (q.w && q.vx === 0) q.vx = 260;
+    if (S.f.dig > 0) {
+      S.f.dig -= dt; const [x, y] = S.f.digAt;
+      if (Math.random() < .5) puff(x * T + 8, y * T + 12, 2, { c: ["#7a5a3e", "#9a7a56", "#88a456"], sp: 70, up: 60, g: 160, life: 600, s: 2 });
+      if (S.f.dig <= 0) { S.f.dig = 0; S.lock = false; this.digResult(x, y); }
+    }
+    if (S.f.fails >= 4 && !S.f.treasure && Math.random() < dt / 1200) {
+      const tg = S.f.found1 ? this.T2 : this.T1;
+      puff(tg.x * T + 4 + Math.random() * 8, tg.y * T + 6 + Math.random() * 6, 1, { c: ["#fff4c8"], glow: true, sp: 4, up: 8, g: 0, life: 900 });
+    }
+    if (S.f.fw > 0) {
+      S.f.fw -= dt;
+      if (Math.random() < dt / 260) {
+        const cols = [["#ff6b6b", "#ffd1d1"], ["#7ad8ff", "#e0f6ff"], ["#ffd84a", "#fff4c8"], ["#b98aff", "#efe2ff"], ["#7aff9a", "#e2ffe9"]][Math.random() * 5 | 0];
+        puff(VIEW.cx + 20 + Math.random() * (VIEW.w - 40), VIEW.cy + 15 + Math.random() * VIEW.h * .45, 26, { c: cols, glow: true, sp: 130, up: 70, up0: -35, g: 45, life: 1200 });
+        tone(600 + Math.random() * 500, now(), .25, .03, "sine", AU.rev, 200);
+      }
+    }
+  },
+  interact(x, y, t) {
+    if (t === "T") say([ti("Cây dừa cong vòng như cái móc câu! " + (S.f.found1 ? "" : "Từ đây đi 3 bước sang phải rồi đào."))]);
+    else if (t === "U") say([ti("Tượng rùa đá cổ, rêu phủ xanh rì. " + (S.f.found1 ? "Từ đây đi 4 bước lên phía Bắc rồi đào." : "Không biết để làm gì nhỉ?"))]);
+    else if (t === "F") say([ti("Lá cờ rách của thuyền trưởng Râu Xám vẫn còn bay phần phật! Gợi ý: " + this.clue())]);
+    else if (t === "C") say([ti("Vách núi dựng đứng, nhìn xuống chóng cả mặt!")]);
+    else if (t === "^") say([ti("Đường xuống hang. Kho báu ở ngay đây rồi, không quay lại đâu!")]);
+    else if (t === "Y") say([ti("Một cây dừa thẳng tắp. Không phải cây dừa cong rồi.")]);
+  },
+  arrive() {},
+  under(t) {
+    for (const c of this.clouds) { C.globalAlpha = .18; ell(c.x + 10, c.y + 14, 26 * c.s, 8 * c.s, "#0d2a3d"); C.globalAlpha = 1; }
+    for (const c of this.clouds) {
+      ell(c.x, c.y, 24 * c.s, 8 * c.s, "#dbe6ee"); ell(c.x - 8 * c.s, c.y - 4 * c.s, 12 * c.s, 7 * c.s, "#f4f8fb");
+      ell(c.x + 8 * c.s, c.y - 5 * c.s, 13 * c.s, 8 * c.s, "#f4f8fb"); ell(c.x, c.y - 2 * c.s, 14 * c.s, 6 * c.s, "#ffffff");
+    }
+    ctx.drawImage(this.landC, 0, 0);
+    if (S.f.holes) for (const k in S.f.holes) {
+      const [x, y] = k.split(",").map(Number);
+      ell(x * T + 8, y * T + 9, 6, 4, "#5a4430"); ell(x * T + 8, y * T + 9, 4, 2, "#3a2a1c"); ell(x * T + 13, y * T + 12, 3, 2, "#9a7a56");
+    }
+    if (S.f.treasure) {
+      const c = this.T2, x = c.x * T, y = c.y * T + 1;
+      chestAt(x, y, true, t);
+      R(x + 3, y + 2, 10, 3, "#f2c14e"); R(x + 4, y + 1, 8, 1, "#ffe08a"); R(x + 5, y + 3, 1, 1, "#e5484d"); R(x + 10, y + 2, 1, 1, "#4fa8ff");
+      for (let i = 0; i < 5; i++) R(x - 3 + i * 5 + Math.sin(i * 3) * 2, y + 14 + (i % 2), 2, 1, "#f2c14e");
+    }
+  },
+  ents(t, add) {
+    const L = this;
+    L.palms.forEach(pl => add(pl.y * T + T, () => drawPalm(pl.x * T + 8, pl.y * T + T - 1, pl.s, t, pl.s > .5 ? 1.5 : -1.5)));
+    add(L.pos.T.y * T + T, () => drawPalm(L.pos.T.x * T + 8, L.pos.T.y * T + T - 1, .3, t, 15));
+    L.bush.forEach(b => add(b.y * T + T, () => {
+      const cx = b.x * T + 8, cy = b.y * T + 9; shadow(cx + 1, cy + 5, 7, 2, .25);
+      ell(cx, cy, 7, 6, "#3f7a36"); ell(cx - 1, cy - 2, 5, 4, "#5a9a46"); R(cx - 3, cy - 4, 2, 1, "#8ed35f"); R(cx + 2, cy - 1, 1, 1, "#ff9fbf"); R(cx - 2, cy + 1, 1, 1, "#fff27a");
+    }));
+    add(L.pos.U.y * T + T, () => {
+      const cx = L.pos.U.x * T + 8, cy = L.pos.U.y * T + 9;
+      shadow(cx + 1, cy + 5, 8, 2, .3);
+      R(cx - 7, cy + 1, 3, 3, "#5a6a5a"); R(cx + 4, cy + 1, 3, 3, "#5a6a5a"); R(cx - 7, cy - 5, 3, 3, "#5a6a5a"); R(cx + 4, cy - 5, 3, 3, "#5a6a5a");
+      ell(cx, cy + 4, 3, 2, "#6a7a6a"); R(cx - 2, cy + 5, 1, 1, "#2b2b2b"); R(cx + 1, cy + 5, 1, 1, "#2b2b2b");
+      ell(cx, cy - 2, 7, 6, "#3f4a40"); ell(cx, cy - 2, 6, 5, "#7a8a78"); ell(cx, cy - 3, 3, 2, "#94a490");
+      R(cx - 5, cy - 3, 2, 1, "#5a6a5a"); R(cx + 3, cy - 3, 2, 1, "#5a6a5a"); R(cx - 1, cy - 7, 3, 1, "#5a6a5a"); R(cx - 4, cy + 1, 2, 1, "#6f9e4a");
+    });
+    add(L.pos.F.y * T + T, () => {
+      const x = L.pos.F.x * T + 4, y = L.pos.F.y * T + 15;
+      shadow(x + 1, y, 3, 1, .3); R(x, y - 26, 2, 26, "#6b4526"); R(x - 1, y - 27, 4, 2, "#c9a066");
+      for (let i = 0; i < 12; i++) {
+        const off = Math.round(Math.sin(t * 6 - i * .6) * 1.5), h = 8 - (i > 9 ? (i - 9) * 2 : 0);
+        R(x + 2 + i, y - 25 + off, 1, h, "#1d1a22");
+        if (i === 5 || i === 6) R(x + 2 + i, y - 23 + off, 1, 2, "#f4f1ea");
+        if (i === 5 || i === 7) R(x + 2 + i, y - 20 + off, 1, 1, "#f4f1ea");
+      }
+    });
+  },
+  over() {}
+};
+Object.assign(LV, { beach: BEACH, forest: FOREST, cave: CAVE, summit: SUMMIT });
 
 // ================= Nước =================
 const SEA_B = [[22, 92, 138], [30, 124, 163], [52, 165, 186]], SEA_L = [[36, 116, 160], [48, 148, 184], [92, 198, 206]];
@@ -1280,8 +1507,9 @@ function action() {
   if (!$("done").classList.contains("hide")) return $("nextBtn").click();
   if (D) return advance();
   if (S.lock) return;
-  const [dx, dy] = DIR[S.p.dir], x = S.p.x + dx, y = S.p.y + dy;
-  L.interact(x, y, tileAt(x, y));
+  const [dx, dy] = DIR[S.p.dir], x = S.p.x + dx, y = S.p.y + dy, t = tileAt(x, y);
+  if (L.digAt && !"TUFY".includes(t)) return L.digAt(S.p.x, S.p.y);
+  L.interact(x, y, t);
 }
 document.addEventListener("keydown", e => {
   if (KEYS[e.code]) { e.preventDefault(); if (!e.repeat) press(KEYS[e.code]); }
@@ -1303,7 +1531,7 @@ $("againBtn").onclick = () => resetLevel();
 $("nextBtn").onclick = () => { if (L.next) goLevel(L.next); else { freshInv(); goLevel("beach"); } };
 $("startBtn").onclick = () => startGame();
 $("freshBtn").onclick = () => { freshInv(); loadLevel("beach"); startGame(); };
-function freshInv() { INV0 = { shovel: false, key: false, map: 0, torch: false, banana: 0 }; store("khobau-save", null); }
+function freshInv() { INV0 = { shovel: false, key: false, map: 0, torch: false, banana: 0 }; RUN = { time: 0, hurts: 0 }; store("khobau-save", null); }
 
 function playIntro() { banner(); setTimeout(() => say(L.intro), 2500); }
 function startGame() {
@@ -1365,7 +1593,7 @@ function update(dt, t) {
     }
   }
   if (!frozen) for (const f of S.foes) {
-    const SP = { snake: [300, 380], crab: [260, 330], bat: [210, 180] }[f.type];
+    const SP = { snake: [300, 380], crab: [260, 330], bat: [210, 180], bee: [240, 220] }[f.type];
     if (f.moving) { f.m += dt / SP[0]; if (f.m >= 1) { f.m = 1; f.moving = false; } continue; }
     f.timer -= dt; if (f.timer > 0) continue;
     f.timer = SP[1] + Math.random() * 160;
@@ -1405,7 +1633,7 @@ function render(t) {
   C.globalAlpha = 1;
   const ents = [], add = (y, fn) => ents.push([y, fn]);
   L.ents(t, add);
-  S.foes.forEach(f => add(lerpPos(f)[1] + T, () => f.type === "crab" ? drawCrab(f, t) : f.type === "bat" ? drawBat(f, t) : drawSnake(f, t)));
+  S.foes.forEach(f => add(lerpPos(f)[1] + T, () => f.type === "crab" ? drawCrab(f, t) : f.type === "bat" ? drawBat(f, t) : f.type === "bee" ? drawBee(f, t) : drawSnake(f, t)));
   add(lerpPos(S.p)[1] + T + .1, () => drawPlayer(t));
   ents.sort((a, b) => a[0] - b[0]).forEach(e => e[1]());
   for (const q of P) {
@@ -1413,7 +1641,7 @@ function render(t) {
     if (q.glow) {
       C.globalCompositeOperation = "lighter"; C.globalAlpha = a * .3; ell(q.x, q.y, 2, 2, q.c);
       C.globalAlpha = a; R(q.x, q.y, 1, 1, "#ffffff"); C.globalCompositeOperation = "source-over";
-    } else { C.globalAlpha = q.sway ? Math.min(1, a * 3) : a; R(q.x, q.y, q.s, q.s, q.c); }
+    } else { C.globalAlpha = q.sway ? Math.min(1, a * 3) : q.w ? a * .5 : a; R(q.x, q.y, q.w || q.s, q.s, q.c); }
   }
   C.globalAlpha = 1;
   L.over(t);
@@ -1429,7 +1657,7 @@ function blit() {
   let ox = Math.round(VIEW.cx), oy = Math.round(VIEW.cy);
   if (S.shake > 0) { ox += Math.round((Math.random() - .5) * 4); oy += Math.round((Math.random() - .5) * 4); }
   out.imageSmoothingEnabled = false;
-  out.fillStyle = L.id === "forest" ? "#0b1a10" : L.id === "cave" ? "#050409" : "#0e2a3a"; out.fillRect(0, 0, cv.width, cv.height);
+  out.fillStyle = L.id === "forest" ? "#0b1a10" : L.id === "cave" ? "#050409" : L.id === "summit" ? "#2a5a7a" : "#0e2a3a"; out.fillRect(0, 0, cv.width, cv.height);
   out.drawImage(scene, 0, 0, VW, VH, -ox * s, -oy * s, VW * s, VH * s);
   const W_ = cv.width, H_ = cv.height, g = out.createRadialGradient(W_ / 2, H_ / 2, Math.min(W_, H_) * .42, W_ / 2, H_ / 2, Math.max(W_, H_) * .72);
   g.addColorStop(0, "rgba(6,12,20,0)"); g.addColorStop(1, "rgba(6,12,20," + L.vign + ")");
@@ -1454,7 +1682,7 @@ function hud(vw) {
 // ================= Vòng lặp =================
 const SAVE = store("khobau-save");
 if (SAVE && LV[SAVE.level] && SAVE.level !== "beach") {
-  INV0 = { ...INV0, ...SAVE.inv };
+  INV0 = { ...INV0, ...SAVE.inv }; if (SAVE.run) RUN = SAVE.run;
   $("startBtn").textContent = "Tiếp tục: " + LV[SAVE.level].label;
   $("freshBtn").hidden = false;
   loadLevel(SAVE.level);
